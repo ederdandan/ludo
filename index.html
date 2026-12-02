@@ -167,6 +167,7 @@
   .token.valid { cursor: pointer; }
   .token.valid .tk-body { animation: pulse .9s ease-in-out infinite; }
   .token.dim { opacity: .5; }
+  .token.gone { display: none; }
   .token.returning { --t: 450ms; }
   @keyframes pulse {
     0%, 100% { box-shadow: 0 0 0 0 rgba(15, 23, 42, .85), 0 .45cqw .9cqw rgba(0, 0, 0, .45); }
@@ -549,7 +550,7 @@ const LudoEngine = (() => {
   }
 
   function unfinishedSeats(state) {
-    return state.seats.filter(s => s.finishedRank == null);
+    return state.seats.filter(s => s.finishedRank == null && !s.out);
   }
 
   function nextTurn(state, events) {
@@ -557,7 +558,7 @@ const LudoEngine = (() => {
     let seat = state.turn.seat;
     for (let k = 1; k <= n; k++) {
       const cand = (state.turn.seat + k) % n;
-      if (state.seats[cand].finishedRank == null) { seat = cand; break; }
+      if (state.seats[cand].finishedRank == null && !state.seats[cand].out) { seat = cand; break; }
     }
     state.turn = freshTurn(seat);
     state.turnNumber++;
@@ -586,6 +587,9 @@ const LudoEngine = (() => {
     for (const s of rest) {
       state.ranking.push(s.seat);
       s.finishedRank = state.ranking.length;
+    }
+    for (const s of state.seats) { // quem abandonou fica atrás de todos
+      if (s.out && s.finishedRank == null) { state.ranking.push(s.seat); s.finishedRank = state.ranking.length; }
     }
     state.phase = 'finished';
     state.turn.awaiting = null;
@@ -715,6 +719,20 @@ const LudoEngine = (() => {
     return events;
   }
 
+  // Jogador abandona: os peões saem do tabuleiro, a vez pula o assento e ele termina em último.
+  // Não vale no modo duplas (o parceiro ficaria sem dupla).
+  function forfeit(state, seatIdx) {
+    const seat = state.seats[seatIdx];
+    if (state.phase !== 'playing' || state.rules.teams || !seat || seat.out || seat.finishedRank != null) return null;
+    seat.out = true;
+    const events = [{ kind: 'FORFEIT', seat: seatIdx, color: seat.color }];
+    state.pieces[seat.color] = [-1, -1, -1, -1];
+    if (unfinishedSeats(state).length <= 1) finishGame(state, events);
+    else if (state.turn.seat === seatIdx) nextTurn(state, events);
+    bump(state, events);
+    return events;
+  }
+
   // Encerra a partida antes do fim natural (ex.: "Encerrar" no Modo Solo)
   function endEarly(state) {
     const events = [];
@@ -832,7 +850,7 @@ const LudoEngine = (() => {
   return {
     COLORS, OFFSET, TEAM, SAFE, TRACK, HOME, GOAL, LAST_MAIN, DEFAULT_RULES, HARD_WEIGHTS,
     absPos, pointOf, cryptoRng, seatColorsFor, defaultColorsFor, isOpponent, playColor,
-    createGame, chooseFirst, computeValidMoves, roll, move, endEarly,
+    createGame, chooseFirst, computeValidMoves, roll, move, forfeit, endEarly,
     analyzeMove, hardScore, chooseMove, progressOf,
   };
 })();
@@ -1049,7 +1067,7 @@ function makeDie(small = false) {
   const roll = async (v) => {
     el.classList.add('rolling');
     const end = Date.now() + DICE_MS;
-    while (Date.now() < end) { set(1 + Math.floor(Math.random() * 6)); await wait(70); }
+    while (Date.now() < end && !document.hidden) { set(1 + Math.floor(Math.random() * 6)); await wait(70); }
     el.classList.remove('rolling');
     set(v);
   };
@@ -1490,7 +1508,7 @@ function proceed() {
 // Nenhuma pessoa presente (todos os humanos offline ou ausentes): só robôs jogariam, então a partida espera.
 function waitingForHumans(s) {
   if (!s || s.phase !== 'playing') return false;
-  const humans = s.seats.filter(x => !x.isBot);
+  const humans = s.seats.filter(x => !x.isBot && !x.out);
   return humans.length > 0 && humans.every(x => x.connected === false || x.afk);
 }
 
@@ -1630,6 +1648,9 @@ async function playEvents(events) {
   layoutTokens();
   const actor = events[0] && events[0].seat != null ? s.seats[events[0].seat] : null;
   const quick = actor && actor.isBot && Game.fastBots;
+  // Aba oculta: o navegador segura os timers (≥1s cada), o que travaria a partida de todos
+  // quando o anfitrião troca de app. Ninguém está vendo, então pula as pausas.
+  const pause = (ms) => (document.hidden ? null : wait(ms));
   let moveSummary = null;
 
   for (const e of events) {
@@ -1653,15 +1674,15 @@ async function playEvents(events) {
         Game.statusOverride = `${seat.name} tirou ${e.value} — nenhum movimento possível`;
         renderStatus();
         pushLog(`${seatLabel(seat)}: ${e.value} → sem jogadas`);
-        await wait(quick ? 400 : 1500);
+        await pause(quick ? 400 : 1500);
         break;
       case 'THREE_SIXES':
         Sound.play('nomove');
         Game.statusOverride = `${seat.name} tirou três 6 seguidos — perdeu a vez`;
         renderStatus();
         pushLog(`${seatLabel(seat)}: três 6 seguidos, perdeu a vez`);
-        await wait(quick ? 500 : 1300);
-        if (e.penalty) { clearOv(e.penalty.color, e.penalty.piece); layoutTokens(new Set([`${e.penalty.color}-${e.penalty.piece}`])); await wait(500); }
+        await pause(quick ? 500 : 1300);
+        if (e.penalty) { clearOv(e.penalty.color, e.penalty.piece); layoutTokens(new Set([`${e.penalty.color}-${e.penalty.piece}`])); await pause(500); }
         break;
       case 'MOVE': {
         const key = `${e.color}-${e.piece}`;
@@ -1669,7 +1690,7 @@ async function playEvents(events) {
           setOv(e.color, e.piece, p);
           layoutTokens();
           Sound.play('move');
-          await wait(quick ? 50 : STEP_MS);
+          await pause(quick ? 50 : STEP_MS);
         }
         clearOv(e.color, e.piece);
         Game.tokenEls[key].style.setProperty('--t', '110ms');
@@ -1685,28 +1706,34 @@ async function playEvents(events) {
         // Adesivo só na tela de quem teve o peão preso (humano deste aparelho)
         const victimSeat = e.victims.map(v => s.seats.find(x => x.color === v.color)).find(x => x && isLocalSeat(x));
         if (victimSeat && seat) showCaptureSticker(seat, victimSeat);
-        await wait(quick ? 200 : 500);
+        await pause(quick ? 200 : 500);
         break;
       }
       case 'PIECE_HOME':
         Sound.play('home');
         moveSummary = 'levou um peão ao centro';
         if (!quick) celebrate(false);
-        await wait(quick ? 100 : 300);
+        await pause(quick ? 100 : 300);
         break;
       case 'TEAM_FINISHED': {
         const names = e.seats.map(i => s.seats[i].name).join(' e ');
         pushLog(`🏆 Dupla ${names} venceu`);
         Sound.play('win');
         celebrate(true);
-        await wait(quick ? 200 : 700);
+        await pause(quick ? 200 : 700);
         break;
       }
+      case 'FORFEIT':
+        pushLog(`🚪 ${seatLabel(seat)} saiu da partida — peões retirados`);
+        toast(`${seat.name} saiu da partida`);
+        layoutTokens();
+        await pause(quick ? 100 : 500);
+        break;
       case 'PLAYER_FINISHED':
         pushLog(`🏆 ${seatLabel(seat)} terminou em ${e.rank}º`);
         if (e.rank === 1) { Sound.play('win'); celebrate(true); }
         toast(`${seat.name} terminou em ${e.rank}º lugar!`);
-        await wait(quick ? 200 : 700);
+        await pause(quick ? 200 : 700);
         break;
     }
   }
@@ -1868,6 +1895,9 @@ function layoutTokens(returning = new Set()) {
   const ov = Game.override || {};
   const groups = new Map();
   for (const seat of s.seats) {
+    // Quem abandonou não tem mais peões no tabuleiro
+    for (let i = 0; i < 4; i++) { const el = Game.tokenEls[`${seat.color}-${i}`]; if (el) el.classList.toggle('gone', !!seat.out); }
+    if (seat.out) continue;
     s.pieces[seat.color].forEach((rel, i) => {
       const pos = ov[seat.color] && ov[seat.color][i] != null ? ov[seat.color][i] : rel;
       const [r, c] = E.pointOf(seat.color, pos, i);
@@ -1969,7 +1999,8 @@ function renderPlayers() {
     if (seat.isBot) tags.push(h('span', { class: 'badge', text: `🤖 ${LEVEL_NAME[seat.botLevel]}` }));
     if (s.rules.teams) tags.push(h('span', { class: 'badge', text: `Dupla ${E.TEAM[seat.color] === 0 ? 'A' : 'B'}` }));
     if (s.mode === 'online' && isLocalSeat(seat)) tags.push(h('span', { class: 'badge !bg-emerald-500/30', text: 'você' }));
-    if (seat.connected === false) tags.push(h('span', { class: 'badge !bg-red-500/30', text: 'offline' }));
+    if (seat.out) tags.push(h('span', { class: 'badge !bg-slate-500/40', text: 'saiu' }));
+    else if (seat.connected === false) tags.push(h('span', { class: 'badge !bg-red-500/30', text: 'offline' }));
     else if (seat.afk) tags.push(h('span', { class: 'badge !bg-amber-500/30', text: 'ausente' }));
     list.append(h('div', { class: 'player-row' + (current ? ' current' : '') + (seat.finishedRank ? ' done' : ''), style: `--c:var(--${seat.color})` },
       avatarEl(seat.avatar, seat.color),
@@ -2463,6 +2494,19 @@ function togglePause() {
 function confirmExit() {
   const s = Game.state;
   let close;
+  const successor = Net.role === 'host' && s && s.phase === 'playing' ? hostSuccessor() : null;
+  if (successor) {
+    const opt = (cls, label, fn) => h('button', { class: `btn ${cls} w-full`, onclick: () => { close(); fn(); } }, label);
+    close = openModal(h('div', {},
+      h('h2', { class: 'text-xl font-black mb-2', text: 'Sair da partida?' }),
+      h('p', { class: 'text-slate-300 text-sm mb-4', text: `A partida continua para os outros: ${successor.name} passa a cuidar da sala.` }),
+      h('div', { class: 'flex flex-col gap-2' },
+        opt('btn-primary', 'Sair e deixar um robô no meu lugar', () => hostLeave(true)),
+        s.rules.teams ? null : opt('btn-ghost', 'Sair e tirar meus peões do jogo', () => hostLeave(false)),
+        opt('btn-ghost', 'Encerrar a sala para todos', leaveGame),
+        h('button', { class: 'btn btn-ghost w-full', onclick: () => close() }, 'Ficar'))));
+    return;
+  }
   const finished = !s || s.phase === 'finished';
   let text = finished ? 'A partida terminou.' : 'A partida fica salva e você pode continuar depois.';
   if (Net.role === 'host') text = 'A sala será encerrada para todos os jogadores.';
@@ -2581,6 +2625,9 @@ const randomCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map(x =>
 // Cada troca de anfitrião abre a sala num ID novo: CODE, CODE-h1, CODE-h2…
 const peerIdFor = (code, epoch = 0) => PEER_PREFIX + code + (epoch ? '-h' + epoch : '');
 const MIGRATE_AFTER_MS = 15000;
+// Anfitrião avisou que saiu do app: detecta a queda e troca de anfitrião mais cedo
+const AWAY_LOST_MS = 7000;
+const AWAY_MIGRATE_MS = 8000;
 
 async function sha256hex(text) {
   try {
@@ -2629,7 +2676,7 @@ function promoteToHost() {
   const inGame = lobby.phase === 'game' && st && st.phase !== 'finished';
   if (st) st.config = Object.assign({ mode: 'online', speed: 'normal' }, st.config);
   Store.del('ludo:session:' + lobby.code);
-  toast('O anfitrião caiu — você assumiu a sala.');
+  toast(Net.hostGone ? 'O anfitrião saiu — agora você cuida da sala.' : 'O anfitrião caiu — você assumiu a sala.');
   hostRoom({ lobby, state: inGame ? st : null }, { takeover: true });
 }
 
@@ -2658,7 +2705,7 @@ const Net = {
   lobby: null, conns: new Map(), conn: null, connected: false, everConnected: false,
   pending: false, pendingTimer: null, offset: 0, lastPong: 0, hb: null,
   reconnTimer: null, retry: 0, closing: false, chain: Promise.resolve(), emoteAt: new Map(),
-  epoch: 0, lostAt: null,
+  epoch: 0, lostAt: null, hostAwayAt: null, hostGone: false, successorId: null, queued: 0, resyncAt: 0,
 
   // ----- anfitrião -----
   publicState() {
@@ -2718,15 +2765,19 @@ function netReset() {
   Net.spectator = false;
   Net.retry = 0;
   Net.offset = 0;
+  Net.hostAwayAt = null;
+  Net.hostGone = false;
+  Net.successorId = null;
+  Net.queued = 0;
   Net.chain = Promise.resolve();
 }
 
-function netShutdown() {
+function netShutdown(delay = 400) {
   Net.closing = true;
   clearInterval(Net.hb);
   clearTimeout(Net.reconnTimer);
   const peer = Net.peer;
-  setTimeout(() => { try { peer && peer.destroy(); } catch { /* ignore */ } }, 400);
+  setTimeout(() => { try { peer && peer.destroy(); } catch { /* ignore */ } }, delay);
   Net.role = null;
   Net.conn = null;
   Net.conns = new Map();
@@ -2745,6 +2796,42 @@ function netLeave() {
   }
   netShutdown();
   clearRoomUrl();
+}
+
+// Próximo anfitrião: primeiro convidado conectado e sentado, na ordem das cores (a mesma da troca automática)
+function hostSuccessor() {
+  if (Net.role !== 'host' || !Net.lobby || !Game.state) return null;
+  const live = new Set([...Net.conns.values()].map(i => i.memberId));
+  return Net.lobby.members
+    .filter(m => !m.isBot && !m.isHost && m.connected && live.has(m.id) && Game.state.seats.some(x => x.owner === m.id && !x.out))
+    .sort((a, b) => E.COLORS.indexOf(a.color) - E.COLORS.indexOf(b.color))[0] || null;
+}
+
+// Anfitrião sai sem encerrar: passa a sala ao sucessor. keepRobot = robô joga por ele; senão, seus peões saem.
+function hostLeave(keepRobot) {
+  const s = Game.state;
+  const successor = hostSuccessor();
+  if (!s || !successor) { leaveGame(); return; }
+  clearTimers();
+  const mine = s.seats.find(x => x.owner === Net.myId);
+  if (mine) {
+    if (!keepRobot) {
+      const events = E.forfeit(s, mine.seat);
+      if (events) Net.broadcastAction(events);
+    }
+    mine.afk = true;
+    mine.connected = false;
+  }
+  Net.broadcastState();
+  Net.broadcast({ type: 'HOST_LEFT', payload: { successor: successor.id } });
+  track(`sala/anfitriao-saiu/${keepRobot ? 'robo' : 'retirou'}`, 'Anfitrião saiu e passou a sala');
+  Store.del('ludo:host:' + Net.code);
+  Store.del('ludo:lastHost');
+  netShutdown(1500); // dá tempo das últimas mensagens chegarem
+  clearRoomUrl();
+  Game.state = null;
+  document.querySelectorAll('.modal-back').forEach(m => m.remove());
+  showScreen('home');
 }
 
 let connectingClose = null;
@@ -2879,12 +2966,22 @@ function lobbyChanged() {
   Net.saveHost();
 }
 
+// Assinatura do que aparece no tabuleiro: convidados comparam com a sua para detectar dessincronia
+function stateSig(s) {
+  return [s.gameId, s.stateVersion, s.phase, s.turn.seat, s.turn.awaiting, s.turn.dice,
+    ...s.seats.map(x => (x.out ? 'x' : '') + s.pieces[x.color].join(','))].join('|');
+}
+
 function hostHandle(conn, msg) {
   if (!msg || typeof msg.type !== 'string') return;
   const info = Net.conns.get(conn);
   if (info) info.lastSeen = Date.now();
   const p = (msg.payload && typeof msg.payload === 'object') ? msg.payload : {};
-  if (msg.type === 'PING') { sendTo(conn, { type: 'PONG', payload: { t: p.t, hostTime: Date.now() } }); return; }
+  if (msg.type === 'PING') {
+    const g = Game.state && Net.lobby && Net.lobby.phase === 'game' ? Game.state : null;
+    sendTo(conn, { type: 'PONG', payload: { t: p.t, hostTime: Date.now(), sig: g ? stateSig(g) : null } });
+    return;
+  }
   if (msg.type === 'JOIN' || msg.type === 'REJOIN') { hostJoin(conn, msg.type, p).catch(e => console.error(e)); return; }
   if (!info) return;
   const L = Net.lobby;
@@ -3132,10 +3229,12 @@ function clientConnect() {
       .filter(m => !m.isBot && !m.isHost && m.connected)
       .sort((a, b) => E.COLORS.indexOf(a.color) - E.COLORS.indexOf(b.color));
     const rank = successors.findIndex(m => m.id === Net.myId);
-    if (rank >= 0 && lostFor > MIGRATE_AFTER_MS * (rank + 1)) { promoteToHost(); return; }
+    const step = Net.hostAwayAt ? AWAY_MIGRATE_MS : MIGRATE_AFTER_MS;
+    if (rank >= 0 && lostFor > step * (rank + 1)) { promoteToHost(); return; }
   }
   // Durante a queda alterna entre o anfitrião atual e um possível sucessor
-  const target = Net.lostAt && Net.retry % 2 === 1 ? Net.epoch + 1 : Net.epoch;
+  // Anfitrião saiu de vez: vai direto para o sucessor
+  const target = Net.hostGone || (Net.lostAt && Net.retry % 2 === 1) ? Net.epoch + 1 : Net.epoch;
   try { Net.peer && Net.peer.destroy(); } catch { /* ignore */ }
   let peer;
   try { peer = new Peer({ config: { iceServers: ICE_SERVERS } }); } catch (e) { netFail(e); return; }
@@ -3151,6 +3250,9 @@ function clientConnect() {
       Net.lastPong = Date.now();
       Net.retry = 0;
       Net.lostAt = null;
+      Net.hostAwayAt = null;
+      Net.hostGone = false;
+      Net.successorId = null;
       Net.epoch = target;
       $('#net-banner').hidden = true;
       const who = { name: cleanName(profile.name), avatar: profile.avatar, pid: playerKey };
@@ -3183,6 +3285,8 @@ function clientLost() {
     $('#net-banner').hidden = false;
     if (Game.state) render();
   }
+  // Fui escolhido como sucessor: a fila de mensagens me promove, não precisa reconectar
+  if (Net.hostGone && Net.successorId === Net.myId && !Net.spectator) return;
   Net.retry++;
   if (!Net.everConnected && Net.retry > 3) { netFail({ type: 'peer-unavailable' }); return; }
   Net.reconnTimer = setTimeout(clientConnect, Math.min(1000 * Net.retry, 5000));
@@ -3190,11 +3294,14 @@ function clientLost() {
 
 function clientHeartbeat() {
   if (Net.role !== 'client' || !Net.connected) return;
-  if (Date.now() - Net.lastPong > 15000) { try { Net.conn && Net.conn.close(); } catch { /* ignore */ } clientLost(); return; }
+  if (Date.now() - Net.lastPong > (Net.hostAwayAt ? AWAY_LOST_MS : 15000)) { try { Net.conn && Net.conn.close(); } catch { /* ignore */ } clientLost(); return; }
   Net.send({ type: 'PING', payload: { t: Date.now() } });
 }
 
-const enqueue = (fn) => { Net.chain = Net.chain.then(fn).catch(e => console.error(e)); };
+const enqueue = (fn) => {
+  Net.queued++;
+  Net.chain = Net.chain.then(fn).catch(e => console.error(e)).finally(() => { Net.queued = Math.max(0, Net.queued - 1); });
+};
 
 function clientHandle(msg) {
   if (!msg || typeof msg.type !== 'string') return;
@@ -3232,10 +3339,33 @@ function clientHandle(msg) {
     case 'STICKER':
       showSendSticker(p);
       break;
+    case 'HOST_LEFT':
+      Net.hostGone = true;
+      Net.successorId = p.successor || null;
+      enqueue(() => { // depois de aplicar o último estado enviado pelo anfitrião
+        if (Net.role !== 'client') return;
+        if (Net.successorId === Net.myId && !Net.spectator) { promoteToHost(); return; }
+        const c = Net.conn;
+        clientLost();
+        try { c && c.close(); } catch { /* ignore */ }
+      });
+      break;
+    case 'HOST_AWAY':
+      Net.hostAwayAt = Date.now();
+      break;
+    case 'HOST_BACK':
+      Net.hostAwayAt = null;
+      break;
     case 'PONG': {
       const now = Date.now();
       Net.lastPong = now;
       Net.offset = p.hostTime + (now - p.t) / 2 - now;
+      // O canal é ordenado: tudo que o anfitrião mandou antes deste PONG já chegou.
+      // Sem nada na fila e com tabuleiro diferente do dele → pede o estado de novo.
+      if (p.sig && Game.state && Net.queued === 0 && !Game.busy && stateSig(Game.state) !== p.sig && now - Net.resyncAt > 3000) {
+        Net.resyncAt = now;
+        Net.send({ type: 'SYNC_REQUEST' });
+      }
       break;
     }
     case 'ROOM_CLOSED':
@@ -3301,12 +3431,21 @@ async function clientApplyState(state) {
 }
 
 async function clientApplyAction(events, state) {
+  const prev = Game.state;
+  // Mensagem velha (já temos um estado mais novo da mesma partida): ignora
+  if (prev && prev.gameId === state.gameId && state.stateVersion < prev.stateVersion) return;
   Game.state = injectAvatars(state);
   Net.pending = false;
   ensureGameView();
-  Game.busy = true;
-  await playEvents(events);
-  Game.busy = false;
+  // Atrasado (mais jogadas na fila) ou aba oculta: mostra o resultado direto, sem animar
+  if (Net.queued <= 1 && !document.hidden) {
+    Game.busy = true;
+    try { await playEvents(events); } finally { Game.busy = false; Game.override = {}; }
+  } else {
+    // o histórico chega no STATE seguinte do anfitrião
+    if (Game.die && state.turn.dice) Game.die.set(state.turn.dice);
+    layoutTokens();
+  }
   Game.statusOverride = null;
   render();
   clientNotifyTurn();
@@ -3314,11 +3453,16 @@ async function clientApplyAction(events, state) {
 }
 
 document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState !== 'visible') {
+    // Anfitrião saiu do app: avisa os convidados (se o aparelho congelar, eles assumem mais cedo) e salva
+    if (Net.role === 'host' && Net.lobby) { Net.broadcast({ type: 'HOST_AWAY' }); Net.saveHost(); }
+    return;
+  }
   if (Net.role === 'host' && Net.lobby) {
     // O aparelho dormiu? Se alguém assumiu a sala nesse meio-tempo, vira convidado.
     const lobby = Net.lobby;
-    if (await probePeer(peerIdFor(lobby.code, (lobby.epoch || 0) + 1), 4000) && Net.role === 'host') becomeClientOf(lobby, (lobby.epoch || 0) + 1);
+    if (await probePeer(peerIdFor(lobby.code, (lobby.epoch || 0) + 1), 4000) && Net.role === 'host') { becomeClientOf(lobby, (lobby.epoch || 0) + 1); return; }
+    if (Net.role === 'host') { Net.broadcast({ type: 'HOST_BACK' }); Net.broadcastState(); }
     return;
   }
   if (Net.role !== 'client') return;

@@ -345,3 +345,39 @@ test('duplas: encerrar antes do fim classifica por dupla', () => {
   E.endEarly(s);
   assert.deepEqual(s.seats.map(x => x.finishedRank), [1, 2, 1, 2]);
 });
+
+test('abandono: peões saem, a vez pula o assento e ele termina em último', () => {
+  const s = game(['red', 'green', 'yellow'], {}, { green: [5, 12, -1, -1] });
+  const ev = E.forfeit(s, 1);
+  assert.ok(kinds(ev).includes('FORFEIT'));
+  assert.deepEqual(s.pieces.green, [-1, -1, -1, -1]);
+  assert.equal(s.seats[1].out, true);
+  assert.equal(s.turn.seat, 0, 'não era a vez dele: nada muda');
+  roll(s, 4); // vermelho sem peões fora: passa a vez
+  assert.equal(s.turn.seat, 2, 'pula o assento que saiu');
+  E.endEarly(s);
+  assert.equal(s.ranking[s.ranking.length - 1], 1);
+});
+
+test('abandono na própria vez passa a vez', () => {
+  const s = game(['red', 'green', 'yellow']);
+  E.forfeit(s, 0);
+  assert.equal(s.turn.seat, 1);
+  assert.equal(s.turn.awaiting, 'roll');
+});
+
+test('abandono com 2 jogadores encerra a partida', () => {
+  const s = game();
+  const ev = E.forfeit(s, 0);
+  assert.ok(kinds(ev).includes('GAME_OVER'));
+  assert.equal(s.phase, 'finished');
+  assert.deepEqual(s.ranking, [1, 0]);
+});
+
+test('abandono não vale no modo duplas nem duas vezes', () => {
+  const t = game(['red', 'green', 'yellow', 'blue'], { teams: true });
+  assert.equal(E.forfeit(t, 0), null);
+  const s = game(['red', 'green', 'yellow']);
+  E.forfeit(s, 1);
+  assert.equal(E.forfeit(s, 1), null);
+});
