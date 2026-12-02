@@ -105,6 +105,8 @@
     --green: #2e9e4f; --green-l: #cdeed6;
     --yellow: #f4b400; --yellow-l: #fff1bf;
     --blue: #1e88e5; --blue-l: #d0e6fb;
+    --purple: #8e44ad; --purple-l: #ead7f3;
+    --cyan: #00a5b8; --cyan-l: #c8f1f6;
     --cell: #fbfaf6; --line: #cfd6e0;
   }
   html, body { height: 100%; }
@@ -118,7 +120,14 @@
     -webkit-touch-callout: none;
   }
   input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
-  .screen[hidden] { display: none !important; }
+  .screen[hidden], #emotes[hidden] { display: none !important; }
+  /* Jogadores e Últimas jogadas: recolhíveis no celular (fechadas por padrão), sempre abertas no PC */
+  .fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .5rem; min-height: 28px; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8; }
+  .fold > summary::-webkit-details-marker { display: none; }
+  .fold-count { color: #64748b; }
+  .fold-chev { margin-left: auto; transition: transform .2s; }
+  .fold[open] .fold-chev { transform: rotate(180deg); }
+  @media (min-width: 1024px) { .fold > summary { pointer-events: none; cursor: default; } .fold-chev { display: none; } }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .6rem 1.1rem; border-radius: .9rem; font-weight: 600; transition: transform .1s, background .2s, opacity .2s; }
   .btn:active:not(:disabled) { transform: scale(.97); }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
@@ -156,6 +165,15 @@
   .center { grid-row: 7 / 10; grid-column: 7 / 10; position: relative; }
   .center svg { width: 100%; height: 100%; display: block; }
   .center polygon.preview { fill: #fde047 !important; }
+  /* Mesa de 5 e 6 braços: SVG estático em unidades de casa */
+  .board.radial { display: block; background: transparent; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+  .board.radial svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .board.radial .panel { fill: var(--cell); stroke: #1e293b; filter: drop-shadow(0 .6px .8px rgba(0, 0, 0, .45)); }
+  .board.radial .rc { fill: var(--cell); stroke: var(--line); stroke-width: .05; }
+  .board.radial .rc.preview, .board.radial polygon.preview { fill: #fde047 !important; stroke: #0f172a; stroke-width: .08; }
+  .board.radial text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: .5px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .board.radial .base-label { font-size: 1.9cqw; color: #475569; }
+  .board.radial .base-label.turn { color: var(--c); }
   .tokens { position: absolute; inset: 0; pointer-events: none; }
   .token { position: absolute; width: 5.3cqw; height: 5.3cqw; margin: -2.65cqw 0 0 -2.65cqw; transform: scale(var(--s, 1)); transition: left var(--t, 110ms) linear, top var(--t, 110ms) linear, transform .2s, opacity .2s; pointer-events: auto; border-radius: 50%; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   .token::before { content: ""; position: absolute; inset: -1.3cqw; border-radius: 50%; }
@@ -181,9 +199,17 @@
   .die.small { width: 44px; height: 44px; padding: 6px; border-radius: 10px; box-shadow: 0 3px 0 #cbd5e1; }
   .die .pip { width: 100%; height: 100%; border-radius: 50%; background: #0f172a; transform: scale(.72); visibility: hidden; }
   .die.rolling { animation: shake .35s linear infinite; }
+  .die[hidden] { display: none; }
   @keyframes shake { 0% { transform: rotate(0) } 25% { transform: rotate(-14deg) translateY(-3px) } 50% { transform: rotate(0) } 75% { transform: rotate(14deg) translateY(-3px) } }
-  .die-btn { border-radius: 18px; padding: 4px; }
+  .die-btn { border-radius: 18px; padding: 4px; display: flex; gap: 10px; align-items: center; }
+  /* 2 dados: o dado escolhido fica em destaque; o já usado fica apagado */
+  .die-btn .die.alt { transform: scale(.86); opacity: .75; }
+  .die-btn .die.sel { box-shadow: 0 6px 0 #cbd5e1, 0 0 0 4px #fde047, 0 12px 24px rgba(0, 0, 0, .35); }
+  .die-btn .die.used { opacity: .28; transform: scale(.8); box-shadow: none; animation: none !important; }
+  .die-btn.two .die { width: 58px; height: 58px; padding: 8px; }
+  @media (max-width: 380px) { .die-btn.two .die { width: 50px; height: 50px; padding: 7px; } }
   .die-btn:not(:disabled) .die { cursor: pointer; animation: bob 1.2s ease-in-out infinite; }
+  .die-btn.pick .die { animation: none; transition: transform .15s, opacity .15s, box-shadow .15s; }
   .die-btn:disabled { cursor: default; }
   @keyframes bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
 
@@ -192,6 +218,10 @@
   .side { display: flex; flex-direction: column; gap: 10px; }
   @media (min-width: 1024px) { .game-layout { flex-direction: row; align-items: flex-start; justify-content: center; } .side { width: 330px; flex: none; } }
   .status { border-left: 5px solid var(--c, #64748b); }
+  /* Altura fixa de 2 linhas: textos longos não empurram o tabuleiro para cima e para baixo */
+  #status.status { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.25rem; height: calc(2.5rem + 1rem + 2px); }
+  @media (min-width: 640px) { #status.status { line-height: 1.5rem; height: calc(3rem + 1rem + 2px); } }
+  @media (min-width: 1024px) { #status.status { -webkit-line-clamp: 1; line-clamp: 1; height: calc(1.5rem + 1rem + 2px); } }
   .player-row { display: flex; align-items: center; gap: .6rem; padding: .45rem .55rem; border-radius: .8rem; border: 2px solid transparent; }
   .player-row.current { border-color: var(--c); background: rgba(255, 255, 255, .06); }
   .player-row.done { opacity: .75; }
@@ -367,8 +397,8 @@
           </div>
         </div>
         <div id="emotes" class="card flex justify-between gap-1" hidden aria-label="Emotes"></div>
-        <div class="card"><div class="text-xs uppercase tracking-wider text-slate-400 mb-2">Jogadores</div><div id="players" class="flex flex-col gap-1"></div></div>
-        <div class="card"><div class="text-xs uppercase tracking-wider text-slate-400 mb-2">Últimas jogadas</div><ul id="history" class="text-sm text-slate-300 flex flex-col gap-1"></ul></div>
+        <details id="fold-players" class="card fold"><summary>Jogadores <span id="players-count" class="fold-count"></span><i class="fa-solid fa-chevron-down fold-chev" aria-hidden="true"></i></summary><div id="players" class="flex flex-col gap-1 mt-2"></div></details>
+        <details id="fold-history" class="card fold"><summary>Últimas jogadas<i class="fa-solid fa-chevron-down fold-chev" aria-hidden="true"></i></summary><ul id="history" class="text-sm text-slate-300 flex flex-col gap-1 mt-2"></ul></details>
       </aside>
     </div>
   </section>
@@ -381,7 +411,10 @@
 /* Motor de regras puro (sem DOM). O mesmo motor servirá ao Host online. */
 const LudoEngine = (() => {
   'use strict';
-  const COLORS = ['red', 'green', 'yellow', 'blue'];
+  // Mesa de 4, 5 ou 6 braços. As cores seguem o sentido horário a partir do braço da esquerda.
+  const ALL_COLORS = ['red', 'green', 'yellow', 'blue', 'purple', 'cyan'];
+  const ARM_OPTIONS = [4, 5, 6];
+  const COLORS = ALL_COLORS.slice(0, 4);
   const OFFSET = { red: 0, green: 13, yellow: 26, blue: 39 };
   const TEAM = { red: 0, yellow: 0, green: 1, blue: 1 };
   const SAFE = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
@@ -408,7 +441,7 @@ const LudoEngine = (() => {
     exitOn: [6], blocks: false, captureBonus: true, finishBonus: true,
     threeSixesLimit: true, threeSixesPenalty: false, exactFinish: true,
     endOnFirstWinner: false, teams: false, autoSingleMove: true,
-    quickMode: false, turnSeconds: 20,
+    quickMode: false, turnSeconds: 20, dice: 1,
   };
 
   // Pesos do bot Difícil (seção 5.10.3)
@@ -417,7 +450,67 @@ const LudoEngine = (() => {
     progress: 1, threatened: -40, leaveSafeToThreat: -20, othersThreatened: -10,
   };
 
-  const absPos = (color, rel) => (rel >= 0 && rel <= LAST_MAIN) ? (rel + OFFSET[color]) % 52 : null;
+  // ---------- Geometria da mesa ----------
+  // Cada braço tem 13 casas de pista; a pista tem 13 × N casas. Com 4 braços valem as tabelas
+  // clássicas acima (grade 15 × 15); com 5 ou 6 os pontos vêm do desenho radial, em unidades de casa.
+  // Tudo é pré-calculado: em jogo, pointOf e absPos são só consultas.
+  function makeGeo(n) {
+    const colors = ALL_COLORS.slice(0, n);
+    const trackLen = 13 * n;
+    const lastMain = trackLen - 2;
+    const offset = {};
+    colors.forEach((c, k) => { offset[c] = 13 * k; });
+    const safe = new Set();
+    for (let k = 0; k < n; k++) { safe.add(13 * k); safe.add(13 * k + 8); }
+    const geo = { n, colors, trackLen, lastMain, goal: lastMain + 6, offset, safe };
+    const mid = (p) => [p[0] + 0.5, p[1] + 0.5];
+    if (n === 4) {
+      Object.assign(geo, {
+        size: 15,
+        track: TRACK.map(mid),
+        home: Object.fromEntries(colors.map(c => [c, HOME[c].map(mid)])),
+        goalPt: GOAL_POINT,
+        slots: Object.fromEntries(colors.map(c => [c, BASE_SLOTS.map(([r, cc]) => [BASE_ORIGIN[c][0] + r + 0.5, BASE_ORIGIN[c][1] + cc + 0.5])])),
+      });
+      return geo;
+    }
+    const apothem = 1.5 / Math.tan(Math.PI / n);
+    const baseR = 1.65;
+    const baseD = Math.max(apothem + 3.6, (1.5 + baseR + 0.2) / Math.sin(Math.PI / n));
+    const ext = Math.max(Math.hypot(apothem + 6, 1.5), baseD + baseR) + 0.35;
+    const C = ext;
+    const angle = (k) => Math.PI + k * 2 * Math.PI / n; // braço 0 aponta para a esquerda
+    // ponto [linha, coluna] a `dist` do centro no eixo do braço k, deslocado `lane` casas para o lado
+    const at = (k, dist, lane) => {
+      const t = angle(k), ux = Math.cos(t), uy = Math.sin(t);
+      return [C + uy * dist + ux * lane, C + ux * dist - uy * lane];
+    };
+    const cell = (k, j, lane) => at(k % n, apothem + 0.5 + j, lane);
+    const track = [];
+    for (let t = 0; t < trackLen; t++) {
+      const k = Math.floor(t / 13), m = t % 13;
+      if (m <= 4) track.push(cell(k, 4 - m, 1));         // entrando pelo próprio braço
+      else if (m <= 10) track.push(cell(k + 1, m - 5, -1)); // saindo pelo braço seguinte
+      else if (m === 11) track.push(cell(k + 1, 5, 0));   // ponta do braço
+      else track.push(cell(k + 1, 5, 1));
+    }
+    const home = {}, goalPt = {}, slots = {}, bases = {};
+    colors.forEach((c, k) => {
+      home[c] = [0, 1, 2, 3, 4].map(h => cell(k, 4 - h, 0));
+      goalPt[c] = at(k, apothem * 0.6, 0);
+      const phi = angle(k) + Math.PI / n;
+      const bc = [C + Math.sin(phi) * baseD, C + Math.cos(phi) * baseD];
+      bases[c] = bc;
+      slots[c] = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([dr, dc]) => [bc[0] + dr * 0.55, bc[1] + dc * 0.55]);
+    });
+    Object.assign(geo, { size: 2 * ext, apothem, baseR, angle, at, track, home, goalPt, slots, bases });
+    return geo;
+  }
+  const GEOS = Object.fromEntries(ARM_OPTIONS.map(n => [n, makeGeo(n)]));
+  const geometry = (n) => GEOS[n] || GEOS[4];
+  const geoOf = (state) => (state && GEOS[state.arms]) || GEOS[4];
+
+  const absPos = (color, rel, g = GEOS[4]) => (rel >= 0 && rel <= g.lastMain) ? (rel + g.offset[color]) % g.trackLen : null;
 
   function cryptoRng() {
     const buf = new Uint8Array(1);
@@ -426,22 +519,25 @@ const LudoEngine = (() => {
     return (x % 6) + 1;
   }
 
-  function pointOf(color, rel, idx) {
-    if (rel < 0) {
-      const [r0, c0] = BASE_ORIGIN[color];
-      const [r, c] = BASE_SLOTS[idx];
-      return [r0 + r + 0.5, c0 + c + 0.5];
-    }
-    if (rel <= LAST_MAIN) { const [r, c] = TRACK[absPos(color, rel)]; return [r + 0.5, c + 0.5]; }
-    if (rel < GOAL) { const [r, c] = HOME[color][rel - 51]; return [r + 0.5, c + 0.5]; }
-    return GOAL_POINT[color];
+  // Ponto [linha, coluna] (centro da casa) em unidades de casa; a mesa mede g.size × g.size.
+  function pointOf(color, rel, idx, g = GEOS[4]) {
+    if (rel < 0) return g.slots[color][idx];
+    if (rel <= g.lastMain) return g.track[(rel + g.offset[color]) % g.trackLen];
+    if (rel < g.goal) return g.home[color][rel - g.lastMain - 1];
+    return g.goalPt[color];
   }
 
-  // Cores na mesa no Modo Solo: 1 adversário fica na cor oposta; 2 ou 3 seguem o sentido horário.
-  function seatColorsFor(playerColor, opponents) {
-    const i = COLORS.indexOf(playerColor);
-    if (opponents === 1) return [playerColor, COLORS[(i + 2) % 4]];
-    return Array.from({ length: opponents + 1 }, (_, k) => COLORS[(i + k) % 4]);
+  // Cores na mesa no Modo Solo. Mesa de 4: 1 adversário fica na cor oposta; 2 ou 3 seguem o
+  // sentido horário. Mesa de 5 ou 6: os assentos se espalham o mais uniforme possível.
+  function seatColorsFor(playerColor, opponents, arms = 4) {
+    const colors = geometry(arms).colors;
+    const n = colors.length;
+    const i = Math.max(0, colors.indexOf(playerColor));
+    if (n === 4) {
+      if (opponents === 1) return [colors[i], colors[(i + 2) % 4]];
+      return Array.from({ length: opponents + 1 }, (_, k) => colors[(i + k) % 4]);
+    }
+    return Array.from({ length: opponents + 1 }, (_, k) => colors[(i + Math.round(k * n / (opponents + 1))) % n]);
   }
 
   // Distribuição padrão por número de jogadores (seção 4.1)
@@ -454,21 +550,24 @@ const LudoEngine = (() => {
   const colorsInPlay = (state) => state.seats.map(s => s.color);
   const isOpponent = (state, a, b) => a !== b && !(state.rules.teams && TEAM[a] === TEAM[b]);
 
-  function createGame({ mode = 'solo', players, rules = {} }) {
+  function createGame({ mode = 'solo', players, rules = {}, arms = 4 }) {
     const r = { ...DEFAULT_RULES, ...rules };
+    if (!ARM_OPTIONS.includes(arms)) arms = 4;
+    if (r.dice !== 2) r.dice = 1;
     const seats = players.slice()
-      .sort((a, b) => COLORS.indexOf(a.color) - COLORS.indexOf(b.color))
+      .sort((a, b) => ALL_COLORS.indexOf(a.color) - ALL_COLORS.indexOf(b.color))
       .map((p, i) => ({
         seat: i, color: p.color, name: p.name, avatar: p.avatar || null, owner: p.owner || null,
         isBot: !!p.isBot, botLevel: p.isBot ? (p.botLevel || 'medium') : null,
         connected: true, afk: false, finishedRank: null, timeouts: 0,
       }));
-    if (r.teams && seats.length !== 4) r.teams = false; // duplas só com a mesa completa
+    if (seats.length > arms) arms = ARM_OPTIONS.find(n => n >= seats.length) || 6;
+    if (r.teams && (seats.length !== 4 || arms !== 4)) r.teams = false; // duplas só com a mesa clássica completa
     const pieces = {};
     for (const s of seats) pieces[s.color] = r.quickMode ? [0, -1, -1, -1] : [-1, -1, -1, -1];
     return {
       gameId: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-      stateVersion: 0, mode, phase: 'choosingFirst', rules: r, seats, pieces,
+      stateVersion: 0, mode, arms, phase: 'choosingFirst', rules: r, seats, pieces,
       turn: freshTurn(0), turnNumber: 0, ranking: [], lastEvents: [], log: [],
     };
   }
@@ -504,10 +603,11 @@ const LudoEngine = (() => {
   }
 
   function opponentBarrierAt(state, color, abs) {
+    const g = geoOf(state);
     for (const c of colorsInPlay(state)) {
       if (!isOpponent(state, color, c)) continue;
       let n = 0;
-      for (const r of state.pieces[c]) if (r >= 0 && r <= LAST_MAIN && absPos(c, r) === abs) n++;
+      for (const r of state.pieces[c]) if (r >= 0 && r <= g.lastMain && absPos(c, r, g) === abs) n++;
       if (n >= 2) return true;
     }
     return false;
@@ -515,23 +615,24 @@ const LudoEngine = (() => {
 
   function computeValidMoves(state, color, dice) {
     const rules = state.rules;
+    const g = geoOf(state);
     const res = [];
     state.pieces[color].forEach((rel, i) => {
-      if (rel === GOAL) return;
+      if (rel === g.goal) return;
       if (rel < 0) {
         if (!rules.exitOn.includes(dice)) return;
-        if (rules.blocks && opponentBarrierAt(state, color, OFFSET[color])) return;
+        if (rules.blocks && opponentBarrierAt(state, color, g.offset[color])) return;
         res.push(i);
         return;
       }
       let target = rel + dice;
-      if (target > GOAL) {
+      if (target > g.goal) {
         if (rules.exactFinish) return;
-        target = GOAL;
+        target = g.goal;
       }
       if (rules.blocks) {
-        for (let p = rel + 1; p <= Math.min(target, LAST_MAIN); p++) {
-          if (opponentBarrierAt(state, color, absPos(color, p))) return;
+        for (let p = rel + 1; p <= Math.min(target, g.lastMain); p++) {
+          if (opponentBarrierAt(state, color, absPos(color, p, g))) return;
         }
       }
       res.push(i);
@@ -542,7 +643,7 @@ const LudoEngine = (() => {
   // Cor que o assento move: no modo duplas, quem já levou os 4 peões move os do parceiro.
   function playColor(state, seatIdx) {
     const seat = state.seats[seatIdx];
-    if (state.rules.teams && state.pieces[seat.color].every(r => r === GOAL)) {
+    if (state.rules.teams && state.pieces[seat.color].every(r => r === geoOf(state).goal)) {
       const partner = state.seats.find(s => s.color !== seat.color && TEAM[s.color] === TEAM[seat.color]);
       if (partner) return partner.color;
     }
@@ -597,9 +698,97 @@ const LudoEngine = (() => {
     events.push({ kind: 'GAME_OVER', ranking: state.ranking.slice() });
   }
 
+  // ---------- Partida com 2 dados ----------
+  // Cada dado é um movimento: um dado em cada peão ou os dois no mesmo peão, um depois do outro.
+  // Sai da base com 6 (ou 1, conforme a regra) em um dado; dupla dá outra jogada;
+  // três duplas seguidas perdem a vez. turn.dice = [a, b]; turn.used marca os dados já gastos;
+  // turn.options = [[peão, dado], ...]; turn.validMoves = peões que têm alguma opção.
+  const twoDice = (state) => state.rules.dice === 2;
+
+  function diceOptions(state) {
+    const t = state.turn;
+    const color = playColor(state, t.seat);
+    const opts = [];
+    t.dice.forEach((v, d) => {
+      if (t.used[d]) return;
+      if (d === 1 && !t.used[0] && t.dice[0] === v) return; // dupla: o mesmo valor não repete opções
+      for (const i of computeValidMoves(state, color, v)) opts.push([i, d]);
+    });
+    return opts;
+  }
+
+  function setOptions(state, opts) {
+    state.turn.options = opts;
+    state.turn.validMoves = [...new Set(opts.map(o => o[0]))];
+  }
+
+  // Dado usado para mover `piece`: o preferido se servir; senão o de maior valor que sirva.
+  function pickDie(state, piece, preferred = null) {
+    const t = state.turn;
+    if (!twoDice(state) || !t.options) return null;
+    const ds = t.options.filter(o => o[0] === piece).map(o => o[1]);
+    if (!ds.length) return null;
+    if (preferred != null && ds.includes(preferred)) return preferred;
+    if (preferred != null && t.dice[preferred] === t.dice[1 - preferred] && !t.used[preferred]) return ds[0];
+    return ds.sort((a, b) => t.dice[b] - t.dice[a])[0];
+  }
+
+  // Valor do dado que move `piece` (para a prévia de destino)
+  function diceValueFor(state, piece, preferred = null) {
+    if (!twoDice(state)) return state.turn.dice;
+    const d = pickDie(state, piece, preferred);
+    return d == null ? null : state.turn.dice[d];
+  }
+
+  function rollTwo(state, rng) {
+    const t = state.turn;
+    const color = playColor(state, t.seat);
+    const a = rng(), b = rng();
+    const double = a === b;
+    t.dice = [a, b];
+    t.used = [false, false];
+    t.double = double;
+    t.bonus = false;
+    t.deadline = null;
+    const events = [{ kind: 'ROLL', seat: t.seat, color, value: a + b, values: [a, b], double }];
+    t.consecutiveSixes = double ? t.consecutiveSixes + 1 : 0;
+
+    if (state.rules.threeSixesLimit && t.consecutiveSixes >= 3) {
+      let penalty = null;
+      if (state.rules.threeSixesPenalty && t.lastSixPiece != null) {
+        const rel = state.pieces[color][t.lastSixPiece];
+        if (rel >= 0 && rel <= geoOf(state).lastMain) {
+          state.pieces[color][t.lastSixPiece] = -1;
+          penalty = { color, piece: t.lastSixPiece, from: rel };
+        }
+      }
+      events.push({ kind: 'THREE_SIXES', seat: t.seat, color, penalty, doubles: true });
+      nextTurn(state, events);
+      bump(state, events);
+      return events;
+    }
+
+    const opts = diceOptions(state);
+    setOptions(state, opts);
+    if (!opts.length) {
+      events.push({ kind: 'NO_MOVES', seat: t.seat, color, value: a + b, values: [a, b] });
+      if (double) {
+        t.awaiting = 'roll';
+        events.push({ kind: 'EXTRA', seat: t.seat, reason: 'double' });
+      } else {
+        nextTurn(state, events);
+      }
+    } else {
+      t.awaiting = 'move';
+    }
+    bump(state, events);
+    return events;
+  }
+
   function roll(state, rng = cryptoRng) {
     const t = state.turn;
     if (state.phase !== 'playing' || t.awaiting !== 'roll') return null;
+    if (twoDice(state)) return rollTwo(state, rng);
     const color = playColor(state, t.seat);
     const dice = rng();
     t.dice = dice;
@@ -611,7 +800,7 @@ const LudoEngine = (() => {
       let penalty = null;
       if (state.rules.threeSixesPenalty && t.lastSixPiece != null) {
         const rel = state.pieces[color][t.lastSixPiece];
-        if (rel >= 0 && rel <= LAST_MAIN) {
+        if (rel >= 0 && rel <= geoOf(state).lastMain) {
           state.pieces[color][t.lastSixPiece] = -1;
           penalty = { color, piece: t.lastSixPiece, from: rel };
         }
@@ -639,40 +828,47 @@ const LudoEngine = (() => {
     return events;
   }
 
-  function move(state, pieceIdx) {
+  function move(state, pieceIdx, dieIdx = null) {
     const t = state.turn;
     if (state.phase !== 'playing' || t.awaiting !== 'move' || !t.validMoves.includes(pieceIdx)) return null;
+    const two = twoDice(state);
+    if (two) {
+      if (dieIdx == null) dieIdx = pickDie(state, pieceIdx);
+      if (dieIdx == null || !t.options.some(o => o[0] === pieceIdx && (o[1] === dieIdx || t.dice[o[1]] === t.dice[dieIdx])) || t.used[dieIdx]) return null;
+    }
     const seat = state.seats[t.seat];
     const color = playColor(state, t.seat);
-    const dice = t.dice;
+    const dice = two ? t.dice[dieIdx] : t.dice;
     const from = state.pieces[color][pieceIdx];
+    const g = geoOf(state);
     let to, path;
     if (from < 0) { to = 0; path = [0]; }
     else {
-      to = Math.min(from + dice, GOAL);
+      to = Math.min(from + dice, g.goal);
       path = [];
       for (let p = from + 1; p <= to; p++) path.push(p);
     }
     state.pieces[color][pieceIdx] = to;
     t.deadline = null;
     t.validMoves = [];
-    if (dice === 6) t.lastSixPiece = pieceIdx;
+    if (two) { t.used[dieIdx] = true; t.options = []; if (t.double) t.lastSixPiece = pieceIdx; }
+    else if (dice === 6) t.lastSixPiece = pieceIdx;
 
-    const events = [{ kind: 'MOVE', seat: t.seat, color, piece: pieceIdx, from, to, path, dice }];
+    const events = [{ kind: 'MOVE', seat: t.seat, color, piece: pieceIdx, from, to, path, dice, die: two ? dieIdx : null }];
     let extra = false;
 
-    if (to === GOAL) {
+    if (to === g.goal) {
       events.push({ kind: 'PIECE_HOME', seat: t.seat, color, piece: pieceIdx });
       if (state.rules.finishBonus) extra = true;
     }
 
-    const a = absPos(color, to);
-    if (a !== null && !SAFE.has(a)) {
+    const a = absPos(color, to, g);
+    if (a !== null && !g.safe.has(a)) {
       const victims = [];
       for (const c of colorsInPlay(state)) {
         if (!isOpponent(state, color, c)) continue;
         state.pieces[c].forEach((r, j) => {
-          if (r >= 0 && r <= LAST_MAIN && absPos(c, r) === a) {
+          if (r >= 0 && r <= g.lastMain && absPos(c, r, g) === a) {
             victims.push({ color: c, piece: j, from: r });
             state.pieces[c][j] = -1;
           }
@@ -686,7 +882,7 @@ const LudoEngine = (() => {
 
     if (state.rules.teams) {
       const team = state.seats.filter(s => TEAM[s.color] === TEAM[color]);
-      if (team.every(s => state.pieces[s.color].every(r => r === GOAL))) {
+      if (team.every(s => state.pieces[s.color].every(r => r === g.goal))) {
         const others = state.seats.filter(s => TEAM[s.color] !== TEAM[color]);
         state.ranking = [...team, ...others].map(s => s.seat);
         team.forEach(s => { s.finishedRank = 1; });
@@ -698,13 +894,37 @@ const LudoEngine = (() => {
         bump(state, events);
         return events;
       }
-      if (color === seat.color && state.pieces[color].every(r => r === GOAL)) t.lastSixPiece = null; // passa a mover o parceiro
-    } else if (seat.finishedRank == null && state.pieces[color].every(r => r === GOAL)) {
+      if (color === seat.color && state.pieces[color].every(r => r === g.goal)) t.lastSixPiece = null; // passa a mover o parceiro
+    } else if (seat.finishedRank == null && state.pieces[color].every(r => r === g.goal)) {
       state.ranking.push(seat.seat);
       seat.finishedRank = state.ranking.length;
       events.push({ kind: 'PLAYER_FINISHED', seat: seat.seat, rank: seat.finishedRank });
       if (state.rules.endOnFirstWinner || unfinishedSeats(state).length <= 1) finishGame(state, events);
       else nextTurn(state, events); // rolagem extra descartada
+      bump(state, events);
+      return events;
+    }
+
+    if (two) {
+      t.bonus = t.bonus || extra;
+      const left = t.used.indexOf(false);
+      if (left >= 0) {
+        const opts = diceOptions(state);
+        if (opts.length) {
+          setOptions(state, opts);
+          t.awaiting = 'move';
+          bump(state, events);
+          return events;
+        }
+        t.used[left] = true;
+        events.push({ kind: 'DIE_LOST', seat: t.seat, color: playColor(state, t.seat), value: t.dice[left] });
+      }
+      if (t.double || t.bonus) {
+        t.awaiting = 'roll';
+        events.push({ kind: 'EXTRA', seat: t.seat, reason: t.double ? 'double' : 'bonus' });
+      } else {
+        nextTurn(state, events);
+      }
       bump(state, events);
       return events;
     }
@@ -743,13 +963,14 @@ const LudoEngine = (() => {
 
   // ---------- Algoritmo dos bots ----------
   function threatCount(state, pieces, color, abs) {
+    const g = geoOf(state);
     let n = 0;
     for (const c of colorsInPlay(state)) {
       if (!isOpponent(state, color, c)) continue;
       for (const r of pieces[c]) {
-        if (r < 0 || r > LAST_MAIN) continue;
-        const d = (abs - absPos(c, r) + 52) % 52;
-        if (d >= 1 && d <= 6 && r + d <= LAST_MAIN) n++;
+        if (r < 0 || r > g.lastMain) continue;
+        const d = (abs - absPos(c, r, g) + g.trackLen) % g.trackLen;
+        if (d >= 1 && d <= 6 && r + d <= g.lastMain) n++;
       }
     }
     return n;
@@ -757,37 +978,38 @@ const LudoEngine = (() => {
 
   function analyzeMove(state, color, i, dice) {
     const from = state.pieces[color][i];
-    const to = from < 0 ? 0 : Math.min(from + dice, GOAL);
+    const g = geoOf(state);
+    const to = from < 0 ? 0 : Math.min(from + dice, g.goal);
     const after = {};
     for (const c in state.pieces) after[c] = state.pieces[c].slice();
     after[color][i] = to;
-    const toAbs = absPos(color, to);
+    const toAbs = absPos(color, to, g);
     const victims = [];
-    if (toAbs !== null && !SAFE.has(toAbs)) {
+    if (toAbs !== null && !g.safe.has(toAbs)) {
       for (const c in after) {
         if (!isOpponent(state, color, c)) continue;
         after[c].forEach((r, j) => {
-          if (r >= 0 && r <= LAST_MAIN && absPos(c, r) === toAbs) { victims.push({ color: c, piece: j, from: r }); after[c][j] = -1; }
+          if (r >= 0 && r <= g.lastMain && absPos(c, r, g) === toAbs) { victims.push({ color: c, piece: j, from: r }); after[c][j] = -1; }
         });
       }
     }
-    const exposed = (rel) => rel >= 0 && rel <= LAST_MAIN && !SAFE.has(absPos(color, rel));
+    const exposed = (rel) => rel >= 0 && rel <= g.lastMain && !g.safe.has(absPos(color, rel, g));
     const threatAfter = exposed(to) ? threatCount(state, after, color, toAbs) : 0;
-    const threatBefore = exposed(from) ? threatCount(state, state.pieces, color, absPos(color, from)) : 0;
+    const threatBefore = exposed(from) ? threatCount(state, state.pieces, color, absPos(color, from, g)) : 0;
     let othersThreatened = 0;
     after[color].forEach((r, j) => {
-      if (j !== i && exposed(r) && threatCount(state, after, color, absPos(color, r)) > 0) othersThreatened++;
+      if (j !== i && exposed(r) && threatCount(state, after, color, absPos(color, r, g)) > 0) othersThreatened++;
     });
     const formsBarrier = !!state.rules.blocks && toAbs !== null &&
-      after[color].filter(r => r >= 0 && r <= LAST_MAIN && absPos(color, r) === toAbs).length >= 2;
+      after[color].filter(r => r >= 0 && r <= g.lastMain && absPos(color, r, g) === toAbs).length >= 2;
     return {
       piece: i, from, to, steps: from < 0 ? 1 : to - from, victims,
       captureProgress: victims.reduce((s, v) => s + v.from, 0),
-      finishes: to === GOAL,
-      entersHome: to > LAST_MAIN && to < GOAL && from <= LAST_MAIN,
+      finishes: to === g.goal,
+      entersHome: to > g.lastMain && to < g.goal && from <= g.lastMain,
       exitsBase: from < 0,
-      safeLanding: toAbs !== null && SAFE.has(toAbs),
-      fromSafe: from >= 0 && from <= LAST_MAIN && SAFE.has(absPos(color, from)),
+      safeLanding: toAbs !== null && g.safe.has(toAbs),
+      fromSafe: from >= 0 && from <= g.lastMain && g.safe.has(absPos(color, from, g)),
       threatAfter, threatBefore, othersThreatened, formsBarrier,
     };
   }
@@ -820,37 +1042,58 @@ const LudoEngine = (() => {
     [() => true, byAdvance],
   ];
 
-  function chooseMove(state, level = 'medium', rand = Math.random) {
+  // Jogada escolhida pelo robô: { piece, die } (die é null na partida de 1 dado).
+  // Com 2 dados avalia cada combinação peão + dado, um dado por vez.
+  function chooseAction(state, level = 'medium', rand = Math.random) {
     const t = state.turn;
-    const moves = t.validMoves;
-    if (!moves.length) return null;
-    if (moves.length === 1) return moves[0];
+    const two = twoDice(state);
+    const cands = two
+      ? (t.options || []).map(([piece, die]) => ({ piece, die, value: t.dice[die] }))
+      : t.validMoves.map(piece => ({ piece, die: null, value: t.dice }));
+    if (!cands.length) return null;
+    if (cands.length === 1) return { piece: cands[0].piece, die: cands[0].die };
     const color = playColor(state, t.seat);
-    const list = moves.map(i => analyzeMove(state, color, i, t.dice));
+    const list = cands.map(c => Object.assign(analyzeMove(state, color, c.piece, c.value), { die: c.die, value: c.value }));
+    const pickOf = (a) => ({ piece: a.piece, die: a.die });
+    // Empate: usa primeiro o dado maior (o menor fica para ajustes finos)
+    const byValue = (a, b) => b.value - a.value;
 
     if (level === 'easy') {
       const caps = list.filter(a => a.victims.length);
       const rest = list.filter(a => !a.victims.length);
       let pool = list;
       if (caps.length) pool = (rest.length && rand() < 0.3) ? rest : caps;
-      return pool[Math.floor(rand() * pool.length)].piece;
+      return pickOf(pool[Math.floor(rand() * pool.length)]);
     }
     if (level === 'hard') {
       list.forEach(a => { a.score = hardScore(a); });
-      list.sort((a, b) => b.score - a.score || byAdvance(a, b));
-      return list[0].piece;
+      list.sort((a, b) => b.score - a.score || byAdvance(a, b) || byValue(a, b));
+      return pickOf(list[0]);
     }
     for (const [match, cmp] of MEDIUM_TIERS) {
       const tier = list.filter(match);
-      if (tier.length) return tier.sort(cmp)[0].piece;
+      if (tier.length) return pickOf(tier.sort((a, b) => cmp(a, b) || byValue(a, b))[0]);
     }
-    return list[0].piece;
+    return pickOf(list[0]);
+  }
+
+  function chooseMove(state, level = 'medium', rand = Math.random) {
+    const a = chooseAction(state, level, rand);
+    return a ? a.piece : null;
+  }
+
+  // Única jogada possível (para o movimento automático): { piece, die } ou null
+  function singleAction(state) {
+    const t = state.turn;
+    if (twoDice(state)) return t.options && t.options.length === 1 ? { piece: t.options[0][0], die: t.options[0][1] } : null;
+    return t.validMoves.length === 1 ? { piece: t.validMoves[0], die: null } : null;
   }
 
   return {
-    COLORS, OFFSET, TEAM, SAFE, TRACK, HOME, GOAL, LAST_MAIN, DEFAULT_RULES, HARD_WEIGHTS,
-    absPos, pointOf, cryptoRng, seatColorsFor, defaultColorsFor, isOpponent, playColor,
+    COLORS, ALL_COLORS, ARM_OPTIONS, OFFSET, TEAM, SAFE, TRACK, HOME, GOAL, LAST_MAIN, DEFAULT_RULES, HARD_WEIGHTS,
+    geometry, geoOf, absPos, pointOf, cryptoRng, seatColorsFor, defaultColorsFor, isOpponent, playColor,
     createGame, chooseFirst, computeValidMoves, roll, move, forfeit, endEarly,
+    pickDie, diceValueFor, chooseAction, singleAction,
     analyzeMove, hardScore, chooseMove, progressOf,
   };
 })();
@@ -872,13 +1115,24 @@ const CMETA = {
   green: { name: 'Verde', sym: '▲' },
   yellow: { name: 'Amarelo', sym: '■' },
   blue: { name: 'Azul', sym: '◆' },
+  purple: { name: 'Roxo', sym: '✚' },
+  cyan: { name: 'Ciano', sym: '⬢' },
 };
+const ARM_CHOICES = E.ARM_OPTIONS.map(n => [n, `${n} lugares`]);
+const DICE_CHOICES = [[1, '1 dado'], [2, '2 dados']];
+const DICE_HELP = 'Com 2 dados, cada dado é um movimento: use um em cada peão ou os dois no mesmo. Sai da base com 6 em um dado; dupla joga de novo.';
+const diceSection = (value, onChange) => section('Dados',
+  seg(DICE_CHOICES, value, onChange, 'Quantidade de dados'),
+  value === 2 ? h('p', { class: 'text-xs text-slate-400 -mt-1', text: DICE_HELP }) : null);
+const MEDALS = ['🥇', '🥈', '🥉', '4º', '5º', '6º'];
+// Geometria da partida em andamento (4, 5 ou 6 braços)
+const geo = () => E.geoOf(Game.state);
 const LEVELS = [['easy', 'Fácil'], ['medium', 'Médio'], ['hard', 'Difícil']];
 const LEVEL_NAME = Object.fromEntries(LEVELS);
 const SPEEDS = [['slow', 'Lenta'], ['normal', 'Normal'], ['fast', 'Rápida']];
 const SPEED_MS = { slow: 1500, normal: 800, fast: 300 };
 const AVATARS = ['😀', '😎', '🦊', '🐼', '🐯', '🦁', '🐸', '🐙', '👑', '🚀', '⚡', '🍕', '🎩', '🐧', '🦄', '🔥'];
-const LOCAL_AVATARS = ['😀', '😎', '🦊', '🐼'];
+const LOCAL_AVATARS = ['😀', '😎', '🦊', '🐼', '🐯', '🐸'];
 const BOT_AVATAR = '🤖';
 const PIP_LAYOUT = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
@@ -893,7 +1147,7 @@ const RULE_DEFS = [
   { key: 'endOnFirstWinner', label: 'Encerrar no 1º vencedor', def: false },
   { key: 'autoSingleMove', label: 'Movimento automático quando há só um', def: true },
   { key: 'quickMode', label: 'Modo rápido (1 peão já na saída)', def: false },
-  { key: 'teams', label: 'Modo duplas: ●+■ contra ▲+◆ (só com 4 jogadores)', def: false },
+  { key: 'teams', label: 'Modo duplas: ●+■ contra ▲+◆ (só na mesa de 4, completa)', def: false },
 ];
 const defaultRuleToggles = () => Object.fromEntries(RULE_DEFS.map(r => [r.key, r.def]));
 const toEngineRules = (t) => ({
@@ -925,6 +1179,8 @@ function trackGameStart(config) {
   const { mode, players, rules } = config;
   track(`partida/inicio/${mode}`, `Partida iniciada (${mode})`);
   track(`partida/jogadores/${players.length}`, `${players.length} jogadores`);
+  if (config.arms && config.arms !== 4) track(`partida/mesa/${config.arms}`, `Mesa de ${config.arms} lugares`);
+  if (rules && rules.dice === 2) track('partida/dados/2', 'Partida com 2 dados');
   const bots = players.filter(p => p.isBot);
   if (mode === 'solo') {
     const hardest = ['hard', 'medium', 'easy'].find(l => bots.some(b => b.botLevel === l));
@@ -935,7 +1191,7 @@ function trackGameStart(config) {
   // Regras alteradas em relação às clássicas
   const def = defaultEngineRules();
   for (const [k, v] of Object.entries(rules || {})) {
-    if (JSON.stringify(v) !== JSON.stringify(def[k])) track(`regra/${k}/${k === 'exitOn' ? v.join('-') : v ? 'on' : 'off'}`, `Regra ${k} alterada`);
+    if (k in def && JSON.stringify(v) !== JSON.stringify(def[k])) track(`regra/${k}/${k === 'exitOn' ? v.join('-') : typeof v === 'number' ? v : v ? 'on' : 'off'}`, `Regra ${k} alterada`);
   }
   if (config.timer && config.timer.enabled) track('partida/timer', 'Partida com cronômetro');
 }
@@ -1074,6 +1330,24 @@ function makeDie(small = false) {
   return { el, set, roll };
 }
 
+// Mostra nos dados os valores da jogada atual (sem animação)
+function setDiceFaces(state) {
+  if (!Game.die) return;
+  const d = state && state.turn && state.turn.dice;
+  if (Array.isArray(d)) { Game.die.set(d[0]); Game.die2.set(d[1]); }
+  else { Game.die.set(d || 6); Game.die2.set(d || 6); }
+}
+const isTwoDice = (s) => !!s && s.rules && s.rules.dice === 2;
+// Dado escolhido para o próximo movimento (2 dados): começa no maior; pula para o outro quando é usado
+function selectedDie(s) {
+  const t = s.turn;
+  if (!isTwoDice(s) || !Array.isArray(t.dice) || !t.used) return null;
+  const free = [0, 1].filter(d => !t.used[d]);
+  if (!free.length) return null;
+  if (Game.selDie == null || !free.includes(Game.selDie)) Game.selDie = free.length === 2 && t.dice[1] > t.dice[0] ? 1 : free[0];
+  return Game.selDie;
+}
+
 // ---------- Perfil ----------
 let profile = Store.get('ludo:profile', { name: '', avatar: '😀' });
 const saveProfile = () => Store.set('ludo:profile', profile);
@@ -1169,13 +1443,28 @@ function renderHome() {
     hostSave ? h('button', { class: 'btn btn-ghost w-full', onclick: () => hostRoom(hostSave) },
       h('i', { class: 'fa-solid fa-door-open' }), `Voltar à sala ${hostSave.lobby.code}`) : null,
     h('div', { class: 'grid grid-cols-2 gap-3' },
-      h('button', { class: 'btn btn-ghost', onclick: () => hostRoom(null) }, h('i', { class: 'fa-solid fa-plus' }), 'Criar Sala'),
+      h('button', { class: 'btn btn-ghost', onclick: openCreateRoom }, h('i', { class: 'fa-solid fa-plus' }), 'Criar Sala'),
       h('button', { class: 'btn btn-ghost', onclick: () => openJoin('') }, h('i', { class: 'fa-solid fa-right-to-bracket' }), 'Entrar em Sala')),
     h('button', { class: 'btn btn-ghost w-full', onclick: showStats }, h('i', { class: 'fa-solid fa-chart-simple' }), 'Estatísticas'),
     installButton(),
     h('p', { class: 'text-center text-xs text-slate-500', text: 'Salas online: cada pessoa joga do próprio aparelho.' }),
   ));
   updateMuteButtons();
+}
+
+// Antes de criar a sala: quantos lugares a mesa terá (4, 5 ou 6)
+function openCreateRoom() {
+  const last = Store.get('ludo:onlineArms', 4);
+  let close;
+  const pick = (n) => { close(); Store.set('ludo:onlineArms', n); hostRoom(null, { arms: n }); };
+  close = openModal(h('div', { class: 'flex flex-col gap-4' },
+    h('h2', { class: 'text-xl font-black text-center', text: 'Quantos jogadores?' }),
+    h('p', { class: 'text-sm text-slate-400 text-center -mt-2', text: 'O tabuleiro terá um braço para cada lugar. Lugares vazios podem ficar com robôs.' }),
+    h('div', { class: 'grid grid-cols-3 gap-2' }, E.ARM_OPTIONS.map(n =>
+      h('button', { class: 'btn ' + (n === last ? 'btn-primary' : 'btn-ghost') + ' flex-col !py-4', onclick: () => pick(n) },
+        h('span', { class: 'text-3xl font-black leading-none', text: String(n) }),
+        h('span', { class: 'text-xs font-normal opacity-90', text: n === 4 ? 'até 4 · clássico' : `até ${n}` })))),
+    h('button', { class: 'btn btn-ghost', onclick: () => close() }, 'Cancelar')));
 }
 
 // ---------- Componentes de configuração ----------
@@ -1236,18 +1525,29 @@ function nameBots(players) {
 
 // ---------- Configuração do Modo Solo ----------
 const soloCfg = Object.assign({
-  opponents: 3, color: 'red', level: 'medium', perBot: false, levels: ['medium', 'medium', 'medium'],
+  arms: 4, dice: 1, opponents: 3, color: 'red', level: 'medium', perBot: false, levels: ['medium', 'medium', 'medium'],
   speed: 'normal', timer: false, seconds: 20, rules: defaultRuleToggles(),
 }, Store.get('ludo:soloConfig', {}));
 soloCfg.rules = Object.assign(defaultRuleToggles(), soloCfg.rules);
+// Mantém a configuração coerente com o tamanho da mesa (4, 5 ou 6 lugares)
+function fitSoloCfg(cfg) {
+  if (!E.ARM_OPTIONS.includes(cfg.arms)) cfg.arms = 4;
+  if (cfg.dice !== 2) cfg.dice = 1;
+  const colors = E.geometry(cfg.arms).colors;
+  if (!colors.includes(cfg.color)) cfg.color = 'red';
+  cfg.opponents = Math.max(1, Math.min(cfg.opponents, cfg.arms - 1));
+  while (cfg.levels.length < cfg.arms - 1) cfg.levels.push(cfg.level);
+}
+fitSoloCfg(soloCfg);
 
 function renderSoloSetup() {
   const cfg = soloCfg;
-  const rerender = () => { Store.set('ludo:soloConfig', cfg); renderSoloSetup(); };
-  const colors = E.seatColorsFor(cfg.color, cfg.opponents);
+  const rerender = () => { fitSoloCfg(cfg); Store.set('ludo:soloConfig', cfg); renderSoloSetup(); };
+  const colors = E.seatColorsFor(cfg.color, cfg.opponents, cfg.arms);
   const botColors = colors.filter(c => c !== cfg.color);
+  const tableColors = E.geometry(cfg.arms).colors;
 
-  const table = h('div', { class: 'grid grid-cols-2 gap-2' }, E.COLORS.map(c => {
+  const table = h('div', { class: 'grid grid-cols-2 gap-2' }, tableColors.map(c => {
     const style = `--c:var(--${c})`;
     if (c === cfg.color) {
       return h('div', { class: 'player-row current', style },
@@ -1274,8 +1574,10 @@ function renderSoloSetup() {
   root.innerHTML = '';
   root.append(h('div', { class: 'max-w-xl mx-auto px-4 py-6 flex flex-col gap-4' },
     setupHeader('Jogar Sozinho'),
-    section('Número de adversários', seg([[1, '1 robô'], [2, '2 robôs'], [3, '3 robôs']], cfg.opponents, v => { cfg.opponents = v; rerender(); }, 'Adversários')),
-    section('Sua cor', h('div', { class: 'flex gap-3' }, E.COLORS.map(c =>
+    section('Tamanho da mesa', seg(ARM_CHOICES, cfg.arms, v => { cfg.arms = v; cfg.opponents = v - 1; rerender(); }, 'Tamanho da mesa')),
+    diceSection(cfg.dice, v => { cfg.dice = v; rerender(); }),
+    section('Número de adversários', seg(Array.from({ length: cfg.arms - 1 }, (_, k) => [k + 1, `${k + 1} robô${k ? 's' : ''}`]), cfg.opponents, v => { cfg.opponents = v; rerender(); }, 'Adversários')),
+    section('Sua cor', h('div', { class: 'flex gap-3 flex-wrap' }, tableColors.map(c =>
       h('button', { class: 'color-chip', style: `background:var(--${c})`, 'aria-pressed': String(c === cfg.color), 'aria-label': CMETA[c].name, onclick: () => { cfg.color = c; rerender(); } }, CMETA[c].sym)))),
     section('Dificuldade',
       seg(LEVELS, cfg.level, v => { cfg.level = v; cfg.levels = cfg.levels.map(() => v); rerender(); }, 'Dificuldade'),
@@ -1290,20 +1592,22 @@ function renderSoloSetup() {
 
 function startSolo() {
   const cfg = soloCfg;
-  const colors = E.seatColorsFor(cfg.color, cfg.opponents);
+  fitSoloCfg(cfg);
+  const colors = E.seatColorsFor(cfg.color, cfg.opponents, cfg.arms);
   let k = 0;
   const players = colors.map(c => c === cfg.color
     ? { color: c, name: cleanName(profile.name) || 'Jogador 1', avatar: profile.avatar, isBot: false }
     : { color: c, isBot: true, botLevel: cfg.perBot ? cfg.levels[k++] : cfg.level });
   nameBots(players);
   startNewGame({
-    mode: 'solo', players, rules: toEngineRules(cfg.rules),
+    mode: 'solo', arms: cfg.arms, players, rules: { ...toEngineRules(cfg.rules), dice: cfg.dice },
     speed: cfg.speed, timer: { enabled: cfg.timer, seconds: cfg.seconds },
   });
 }
 
 // ---------- Configuração do modo local (hotseat) ----------
 const localCfg = Object.assign({
+  arms: 4, dice: 1,
   seats: {
     red: { type: 'human', name: '', level: 'medium' },
     green: { type: 'bot', name: '', level: 'medium' },
@@ -1313,12 +1617,15 @@ const localCfg = Object.assign({
   speed: 'normal', timer: false, seconds: 20, rules: defaultRuleToggles(),
 }, Store.get('ludo:localConfig', {}));
 localCfg.rules = Object.assign(defaultRuleToggles(), localCfg.rules);
+if (!E.ARM_OPTIONS.includes(localCfg.arms)) localCfg.arms = 4;
+if (localCfg.dice !== 2) localCfg.dice = 1;
+for (const c of E.ALL_COLORS) if (!localCfg.seats[c]) localCfg.seats[c] = { type: 'bot', name: '', level: 'medium' };
 
 function renderLocalSetup() {
   const cfg = localCfg;
   const persist = () => Store.set('ludo:localConfig', cfg);
   const rerender = () => { persist(); renderLocalSetup(); };
-  const rows = E.COLORS.map(c => {
+  const rows = E.geometry(cfg.arms).colors.map(c => {
     const s = cfg.seats[c];
     const extra = [];
     if (s.type === 'human') {
@@ -1340,6 +1647,8 @@ function renderLocalSetup() {
   root.append(h('div', { class: 'max-w-xl mx-auto px-4 py-6 flex flex-col gap-4' },
     setupHeader('Mesmo aparelho'),
     h('p', { class: 'text-sm text-slate-400', text: 'Jogadores revezam no mesmo aparelho. Assentos podem ser preenchidos com robôs.' }),
+    section('Tamanho da mesa', seg(ARM_CHOICES, cfg.arms, v => { cfg.arms = v; rerender(); }, 'Tamanho da mesa')),
+    diceSection(cfg.dice, v => { cfg.dice = v; rerender(); }),
     ...rows,
     section('Velocidade dos robôs', seg(SPEEDS, cfg.speed, v => { cfg.speed = v; rerender(); }, 'Velocidade')),
     section('Tempo', ...timerControls(cfg, rerender)),
@@ -1352,11 +1661,11 @@ function startLocal() {
   const cfg = localCfg;
   let humanIdx = 0;
   const players = [];
-  for (const c of E.COLORS) {
+  for (const c of E.geometry(cfg.arms).colors) {
     const s = cfg.seats[c];
     if (s.type === 'human') {
       humanIdx++;
-      players.push({ color: c, name: cleanName(s.name) || `Jogador ${humanIdx}`, avatar: LOCAL_AVATARS[humanIdx - 1], isBot: false });
+      players.push({ color: c, name: cleanName(s.name) || `Jogador ${humanIdx}`, avatar: LOCAL_AVATARS[(humanIdx - 1) % LOCAL_AVATARS.length], isBot: false });
     } else if (s.type === 'bot') {
       players.push({ color: c, isBot: true, botLevel: s.level });
     }
@@ -1364,7 +1673,7 @@ function startLocal() {
   if (players.length < 2) { toast('Escolha pelo menos 2 assentos.'); return; }
   nameBots(players);
   startNewGame({
-    mode: 'local', players, rules: toEngineRules(cfg.rules),
+    mode: 'local', arms: cfg.arms, players, rules: { ...toEngineRules(cfg.rules), dice: cfg.dice },
     speed: cfg.speed, timer: { enabled: cfg.timer, seconds: cfg.seconds },
   });
 }
@@ -1397,7 +1706,7 @@ const seatLabel = (seat) => `${CMETA[seat.color].sym} ${seat.name}`;
 const botDelay = () => (Game.fastBots ? 150 : SPEED_MS[Game.config.speed] || 800);
 
 function startNewGame(config) {
-  const state = E.createGame({ mode: config.mode, players: config.players, rules: config.rules });
+  const state = E.createGame({ mode: config.mode, players: config.players, rules: config.rules, arms: config.arms || 4 });
   state.config = config;
   state.humansDoneHandled = false;
   state.startedAt = Date.now();
@@ -1434,9 +1743,11 @@ function loadGame(state) {
   buildTokens();
   if (!Game.die) {
     Game.die = makeDie();
-    $('#die-btn').append(Game.die.el);
+    Game.die2 = makeDie();
+    $('#die-btn').append(Game.die.el, Game.die2.el);
   }
-  Game.die.set(state.turn.dice || 6);
+  Game.selDie = null;
+  setDiceFaces(state);
   render();
 }
 
@@ -1521,8 +1832,9 @@ function scheduleNext(s) {
     Game.botTimer = setTimeout(botAct, s.turn.awaiting === 'roll' ? delay : Math.max(150, delay * 0.6));
     return;
   }
-  if (s.turn.awaiting === 'move' && s.turn.validMoves.length === 1 && s.rules.autoSingleMove) {
-    Game.botTimer = setTimeout(() => actMove(s.turn.validMoves[0], 'auto'), 450);
+  const single = s.turn.awaiting === 'move' && s.rules.autoSingleMove ? E.singleAction(s) : null;
+  if (single) {
+    Game.botTimer = setTimeout(() => actMove(single.piece, 'auto', single.die), 450);
     return;
   }
   if (s.turn.awaiting === 'roll' && Game.announcedTurn !== s.turnNumber) {
@@ -1563,7 +1875,7 @@ function onTimeout() {
     toast(`${seat.name} está ausente — o robô assumiu. Toque na tela para voltar.`);
   }
   if (s.turn.awaiting === 'roll') actRoll('auto');
-  else actMove(E.chooseMove(s, 'medium'), 'auto');
+  else { const a = E.chooseAction(s, 'medium'); if (a) actMove(a.piece, 'auto', a.die); }
 }
 
 async function botAct() {
@@ -1572,7 +1884,10 @@ async function botAct() {
   const seat = currentSeat();
   if (!isAuto(seat)) return;
   if (s.turn.awaiting === 'roll') await actRoll('auto');
-  else await actMove(E.chooseMove(s, seat.isBot ? seat.botLevel : 'medium'), 'auto');
+  else {
+    const a = E.chooseAction(s, seat.isBot ? seat.botLevel : 'medium');
+    if (a) await actMove(a.piece, 'auto', a.die);
+  }
 }
 
 // source: 'local' (quem está no aparelho), 'remote' (intenção validada de um convidado), 'auto' (robô/timer)
@@ -1596,21 +1911,27 @@ async function actRoll(source = 'local') {
   afterAction();
 }
 
-async function actMove(piece, source = 'local') {
+// die: qual dos 2 dados usar (null na partida de 1 dado; se faltar, usa o escolhido na tela)
+async function actMove(piece, source = 'local', die = null) {
   const s = Game.state;
   if (!s || Game.busy || Game.paused || s.phase !== 'playing' || s.turn.awaiting !== 'move') return;
   if (!s.turn.validMoves.includes(piece)) return;
+  if (isTwoDice(s)) {
+    die = E.pickDie(s, piece, die != null ? die : selectedDie(s));
+    if (die == null) return;
+  }
   const seat = currentSeat();
   hidePreview();
   if (Net.role === 'client') {
-    if (source === 'local' && canControl(seat)) Net.request('MOVE_REQUEST', { pieceId: piece });
+    if (source === 'local' && canControl(seat)) Net.request('MOVE_REQUEST', { pieceId: piece, die });
     return;
   }
   if (source === 'local' && !canControl(seat)) return;
   if (source !== 'auto') seat.timeouts = 0;
   clearTimers();
   Game.busy = true;
-  const events = E.move(s, piece);
+  const events = E.move(s, piece, die);
+  if (!events) { Game.busy = false; return; }
   Net.broadcastAction(events);
   await playEvents(events);
   Game.busy = false;
@@ -1664,23 +1985,30 @@ async function playEvents(events) {
         Sound.play('dice');
         Game.statusOverride = `${seat.name} rolou…`;
         renderStatus();
-        await Game.die.roll(e.value);
-        Game.statusOverride = `${seat.name} tirou ${e.value}`;
+        Game.selDie = null;
+        if (e.values) {
+          renderDicePanel();
+          await Promise.all([Game.die.roll(e.values[0]), Game.die2.roll(e.values[1])]);
+          Game.statusOverride = `${seat.name} tirou ${e.values[0]} e ${e.values[1]}${e.double ? ' — dupla!' : ''}`;
+        } else {
+          await Game.die.roll(e.value);
+          Game.statusOverride = `${seat.name} tirou ${e.value}`;
+        }
         renderStatus();
         renderSixes();
         break;
       case 'NO_MOVES':
         Sound.play('nomove');
-        Game.statusOverride = `${seat.name} tirou ${e.value} — nenhum movimento possível`;
+        Game.statusOverride = `${seat.name} tirou ${e.values ? e.values.join(' e ') : e.value} — nenhum movimento possível`;
         renderStatus();
-        pushLog(`${seatLabel(seat)}: ${e.value} → sem jogadas`);
+        pushLog(`${seatLabel(seat)}: ${e.values ? e.values.join('+') : e.value} → sem jogadas`);
         await pause(quick ? 400 : 1500);
         break;
       case 'THREE_SIXES':
         Sound.play('nomove');
-        Game.statusOverride = `${seat.name} tirou três 6 seguidos — perdeu a vez`;
+        Game.statusOverride = `${seat.name} tirou ${e.doubles ? 'três duplas' : 'três 6'} seguidos — perdeu a vez`;
         renderStatus();
-        pushLog(`${seatLabel(seat)}: três 6 seguidos, perdeu a vez`);
+        pushLog(`${seatLabel(seat)}: ${e.doubles ? 'três duplas' : 'três 6'} seguidos, perdeu a vez`);
         await pause(quick ? 500 : 1300);
         if (e.penalty) { clearOv(e.penalty.color, e.penalty.piece); layoutTokens(new Set([`${e.penalty.color}-${e.penalty.piece}`])); await pause(500); }
         break;
@@ -1709,6 +2037,12 @@ async function playEvents(events) {
         await pause(quick ? 200 : 500);
         break;
       }
+      case 'DIE_LOST':
+        Game.statusOverride = `${seat.name} não tem jogada para o ${e.value}`;
+        renderStatus();
+        pushLog(`${seatLabel(seat)}: ${e.value} → sem jogada`);
+        await pause(quick ? 300 : 900);
+        break;
       case 'PIECE_HOME':
         Sound.play('home');
         moveSummary = 'levou um peão ao centro';
@@ -1749,10 +2083,24 @@ function pushLog(text) {
 }
 
 /* ---------- Tabuleiro ---------- */
+// Chave da casa onde um peão com posição `rel` fica (para o destaque de prévia)
+function cellKey(color, rel) {
+  const g = geo();
+  if (rel <= g.lastMain) return 't' + E.absPos(color, rel, g);
+  return 'h' + color + (rel - g.lastMain - 1);
+}
+
 function buildBoard() {
   const board = $('#board');
   board.innerHTML = '';
   Game.cellEls = {};
+  Game.goalEls = {};
+  const g = geo();
+  // Mesa de 5/6 tem mais casas na mesma largura: o peão encolhe menos que a casa (cabe nas vagas
+  // e nas casas), para continuar fácil de tocar no celular.
+  Game.tokenScale = g.n === 4 ? 1 : Math.min(1, (15 / g.size) * 1.1);
+  board.classList.toggle('radial', g.n !== 4);
+  if (g.n !== 4) { buildRadialBoard(board, g); return; }
   const place = (el, r, c, rs = 1, cs = 1) => { el.style.gridRow = `${r + 1} / span ${rs}`; el.style.gridColumn = `${c + 1} / span ${cs}`; return el; };
 
   // Bases
@@ -1782,15 +2130,15 @@ function buildBoard() {
       cell.textContent = '★';
     }
     board.append(cell);
-    Game.cellEls[`${r},${c}`] = cell;
+    Game.cellEls['t' + abs] = cell;
   });
 
   // Retas finais
   for (const color of E.COLORS) {
-    E.HOME[color].forEach(([r, c]) => {
+    E.HOME[color].forEach(([r, c], k) => {
       const cell = place(h('div', { class: 'cell home', style: `--c:var(--${color})`, text: CMETA[color].sym }), r, c);
       board.append(cell);
-      Game.cellEls[`${r},${c}`] = cell;
+      Game.cellEls['h' + color + k] = cell;
     });
   }
 
@@ -1805,7 +2153,6 @@ function buildBoard() {
     yellow: ['3,0 3,3 1.5,1.5', [2.45, 1.5]],
     blue: ['0,3 3,3 1.5,1.5', [1.5, 2.45]],
   };
-  Game.goalEls = {};
   for (const [color, [pts, [tx, ty]]] of Object.entries(tri)) {
     const p = document.createElementNS(NS, 'polygon');
     p.setAttribute('points', pts);
@@ -1825,6 +2172,70 @@ function buildBoard() {
   }
   center.append(svg);
   board.append(center);
+}
+
+// Mesa de 5 ou 6 braços: um único SVG estático (desenhado uma vez por partida)
+function buildRadialBoard(board, g) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const S = g.size, C = S / 2, n = g.n;
+  const el = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.append(e);
+    return e;
+  };
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  const svg = el('svg', { viewBox: `0 0 ${r3(S)} ${r3(S)}`, 'aria-hidden': 'true' });
+  el('circle', { class: 'panel', cx: r3(C), cy: r3(C), r: r3(C - 0.08), 'stroke-width': 0.12 }, svg);
+  const deg = (k) => r3(g.angle(k) * 180 / Math.PI);
+  // casa quadrada girada no sentido do braço; [r, c] é o centro
+  const square = ([r, c], k, fill, sym, symFill) => {
+    const rect = el('rect', { class: 'rc', x: -0.5, y: -0.5, width: 1, height: 1, transform: `translate(${r3(c)} ${r3(r)}) rotate(${deg(k)})` }, svg);
+    if (fill) rect.style.fill = fill;
+    if (sym) { const t = el('text', { x: r3(c), y: r3(r), fill: symFill }, svg); t.textContent = sym; }
+    return rect;
+  };
+  const startOf = {};
+  for (const c of g.colors) startOf[g.offset[c]] = c;
+  g.track.forEach((p, t) => {
+    const k = Math.floor(t / 13) + (t % 13 <= 4 ? 0 : 1);
+    const sc = startOf[t];
+    const cell = sc ? square(p, k, `var(--${sc})`, CMETA[sc].sym, '#fff')
+      : g.safe.has(t) ? square(p, k, null, '★', '#64748b') : square(p, k);
+    Game.cellEls['t' + t] = cell;
+  });
+  g.colors.forEach((color, k) => {
+    g.home[color].forEach((p, j) => { Game.cellEls['h' + color + j] = square(p, k, `var(--${color})`, CMETA[color].sym, 'rgba(255,255,255,.55)'); });
+  });
+  // Centro: um triângulo por cor, apontando para o seu braço
+  const rv = 1.5 / Math.sin(Math.PI / n);
+  const vtx = (a) => `${r3(C + Math.cos(a) * rv)},${r3(C + Math.sin(a) * rv)}`;
+  g.colors.forEach((color, k) => {
+    const a = g.angle(k);
+    Game.goalEls[color] = el('polygon', { points: `${r3(C)},${r3(C)} ${vtx(a - Math.PI / n)} ${vtx(a + Math.PI / n)}`, fill: `var(--${color})`, stroke: '#fff', 'stroke-width': 0.04 }, svg);
+    const [gr, gc] = g.goalPt[color];
+    const t = el('text', { x: r3(gc), y: r3(gr), fill: 'rgba(255,255,255,.7)', 'font-size': 0.4 }, svg);
+    t.textContent = CMETA[color].sym;
+  });
+  board.append(svg);
+  // Bases redondas com 4 vagas e o nome de quem joga
+  for (const color of g.colors) {
+    const [br, bc] = g.bases[color];
+    el('circle', { cx: r3(bc), cy: r3(br), r: r3(g.baseR), fill: `var(--${color})` }, svg);
+    el('circle', { cx: r3(bc), cy: r3(br), r: r3(g.baseR * 0.84), fill: '#fff' }, svg);
+    for (const [sr, sc] of g.slots[color]) {
+      el('circle', { cx: r3(sc), cy: r3(sr), r: 0.36, fill: `var(--${color}-l)`, stroke: `var(--${color})`, 'stroke-width': 0.08 }, svg);
+    }
+    // Nome na faixa entre a base e a borda da mesa, longe dos peões, acompanhando a borda
+    // (girado para ficar sempre de pé) para nunca sair da mesa nas bases dos lados.
+    const k = g.colors.indexOf(color), phi = g.angle(k) + Math.PI / n, dl = Math.hypot(br - C, bc - C) + g.baseR + 0.34;
+    let rot = ((phi * 180 / Math.PI + 90) % 360 + 360) % 360;
+    if (rot > 90 && rot < 270) rot -= 180;
+    board.append(h('div', {
+      class: 'base-label', 'data-base-label': color,
+      style: `left:${r3((C + Math.cos(phi) * dl) / S * 100)}%;top:${r3((C + Math.sin(phi) * dl) / S * 100)}%;max-width:${r3(g.baseR * 2.2 / S * 100)}%;transform:translate(-50%,-50%) rotate(${r3(rot)}deg)`,
+    }));
+  }
 }
 
 function buildTokens() {
@@ -1875,12 +2286,11 @@ function showPreview(color, i) {
   hidePreview();
   const s = Game.state;
   const from = s.pieces[color][i];
-  const to = from < 0 ? 0 : Math.min(from + s.turn.dice, E.GOAL);
-  if (to === E.GOAL) previewEl = Game.goalEls[color];
-  else {
-    const [r, c] = E.pointOf(color, to, i);
-    previewEl = Game.cellEls[`${Math.floor(r)},${Math.floor(c)}`];
-  }
+  const g = geo();
+  const value = E.diceValueFor(s, i, selectedDie(s));
+  if (value == null) return;
+  const to = from < 0 ? 0 : Math.min(from + value, g.goal);
+  previewEl = to === g.goal ? Game.goalEls[color] : Game.cellEls[cellKey(color, to)];
   if (previewEl) previewEl.classList.add('preview');
 }
 function hidePreview() {
@@ -1893,6 +2303,8 @@ function layoutTokens(returning = new Set()) {
   const s = Game.state;
   if (!s) return;
   const ov = Game.override || {};
+  const g = geo();
+  const size = g.size;
   const groups = new Map();
   for (const seat of s.seats) {
     // Quem abandonou não tem mais peões no tabuleiro
@@ -1900,7 +2312,7 @@ function layoutTokens(returning = new Set()) {
     if (seat.out) continue;
     s.pieces[seat.color].forEach((rel, i) => {
       const pos = ov[seat.color] && ov[seat.color][i] != null ? ov[seat.color][i] : rel;
-      const [r, c] = E.pointOf(seat.color, pos, i);
+      const [r, c] = E.pointOf(seat.color, pos, i, g);
       const key = pos < 0 ? `base-${seat.color}-${i}` : `${r},${c}`;
       if (!groups.has(key)) groups.set(key, { r, c, items: [] });
       groups.get(key).items.push({ color: seat.color, i });
@@ -1929,9 +2341,9 @@ function layoutTokens(returning = new Set()) {
         const el = Game.tokenEls[`${m.color}-${m.i}`];
         const top = j === members.length - 1;
         const lift = j * 0.06;
-        el.style.left = `${((c + dx - lift) / 15) * 100}%`;
-        el.style.top = `${((r + dy - lift) / 15) * 100}%`;
-        el.style.setProperty('--s', scale);
+        el.style.left = `${((c + dx - lift) / size) * 100}%`;
+        el.style.top = `${((r + dy - lift) / size) * 100}%`;
+        el.style.setProperty('--s', scale * (Game.tokenScale || 1));
         el.style.zIndex = String(10 + Math.round(r * 2) + j + (top ? 1 : 0));
         el.classList.toggle('returning', returning.has(`${m.color}-${m.i}`));
         const count = el.querySelector('.tk-count');
@@ -1991,9 +2403,10 @@ function renderPlayers() {
   const s = Game.state;
   const list = $('#players');
   list.innerHTML = '';
-  const medals = ['🥇', '🥈', '🥉', '4º'];
+  const goal = geo().goal;
+  $('#players-count').textContent = `· ${s.seats.length}`;
   for (const seat of s.seats) {
-    const home = s.pieces[seat.color].filter(r => r === E.GOAL).length;
+    const home = s.pieces[seat.color].filter(r => r === goal).length;
     const current = s.phase === 'playing' && s.turn.seat === seat.seat;
     const tags = [];
     if (seat.isBot) tags.push(h('span', { class: 'badge', text: `🤖 ${LEVEL_NAME[seat.botLevel]}` }));
@@ -2007,7 +2420,7 @@ function renderPlayers() {
       h('div', { class: 'flex-1 min-w-0' },
         h('div', { class: 'font-semibold truncate', text: seatLabel(seat) }),
         h('div', { class: 'flex items-center gap-1 flex-wrap text-xs text-slate-400' }, `${home}/4 no centro`, ...tags)),
-      seat.finishedRank ? h('span', { class: 'text-xl', text: medals[seat.finishedRank - 1] }) : null));
+      seat.finishedRank ? h('span', { class: 'text-xl', text: MEDALS[seat.finishedRank - 1] }) : null));
   }
 }
 
@@ -2017,13 +2430,46 @@ function renderDicePanel() {
   const playing = s.phase === 'playing';
   const seat = playing ? currentSeat() : null;
   const canRoll = playing && !Game.busy && !Game.paused && s.turn.awaiting === 'roll' && canControl(seat);
-  btn.disabled = !canRoll;
-  if (Game.die) Game.die.el.style.setProperty('--c', seat ? `var(--${seat.color})` : '#e2e8f0');
+  const two = isTwoDice(s);
+  const t = s.turn;
+  const choosing = playing && two && !Game.busy && !Game.paused && t.awaiting === 'move' && canControl(seat);
+  const sel = choosing ? selectedDie(s) : null;
+  // Dá para trocar de dado quando os dois ainda estão livres e têm valores diferentes
+  const canSwap = choosing && t.used && !t.used[0] && !t.used[1] && t.dice[0] !== t.dice[1];
+  btn.disabled = !canRoll && !canSwap;
+  btn.classList.toggle('two', two);
+  btn.classList.toggle('pick', !!canSwap);
+  btn.setAttribute('aria-label', canSwap ? 'Trocar o dado usado no próximo movimento' : two ? 'Rolar os dados (Espaço)' : 'Rolar o dado (Espaço)');
+  if (Game.die) {
+    const c = seat ? `var(--${seat.color})` : '#e2e8f0';
+    [Game.die, Game.die2].forEach((d, k) => {
+      d.el.style.setProperty('--c', c);
+      const used = two && t.awaiting === 'move' && Array.isArray(t.dice) && t.used && t.used[k];
+      d.el.classList.toggle('used', !!used);
+      d.el.classList.toggle('sel', sel === k && canSwap);
+      d.el.classList.toggle('alt', canSwap && sel !== k);
+    });
+    Game.die2.el.hidden = !two;
+  }
   const hint = $('#die-hint');
   if (!playing) hint.textContent = s.phase === 'finished' ? 'Fim de jogo' : '';
-  else if (canRoll) hint.innerHTML = '<strong class="text-white">Toque no dado</strong><br><span class="text-xs text-slate-400">ou aperte Espaço</span>';
-  else if (canControl(seat) && s.turn.awaiting === 'move' && !Game.busy) hint.innerHTML = '<strong class="text-white">Escolha um peão</strong><br><span class="text-xs text-slate-400">clique nele ou use as teclas 1–4</span>';
+  else if (canRoll) hint.innerHTML = `<strong class="text-white">Toque ${two ? 'nos dados' : 'no dado'}</strong><br><span class="text-xs text-slate-400">ou aperte Espaço</span>`;
+  else if (choosing && sel != null) {
+    hint.innerHTML = `<strong class="text-white">Escolha um peão para andar ${t.dice[sel]}</strong><br><span class="text-xs text-slate-400">${canSwap ? 'toque no dado para usar o outro' : 'clique nele ou use as teclas 1–4'}</span>`;
+  }
+  else if (canControl(seat) && t.awaiting === 'move' && !Game.busy) hint.innerHTML = '<strong class="text-white">Escolha um peão</strong><br><span class="text-xs text-slate-400">clique nele ou use as teclas 1–4</span>';
   else hint.textContent = `Vez de ${seat.name}`;
+}
+
+// 2 dados: troca o dado que será usado no próximo movimento
+function swapDie() {
+  const s = Game.state;
+  if (!isTwoDice(s) || s.turn.awaiting !== 'move' || Game.busy) return;
+  const sel = selectedDie(s);
+  if (sel == null || s.turn.used[1 - sel] || s.turn.dice[0] === s.turn.dice[1]) return;
+  Game.selDie = 1 - sel;
+  hidePreview();
+  renderDicePanel();
 }
 
 function renderSixes() {
@@ -2112,7 +2558,7 @@ const Stats = {
   // Contadores durante a partida (seis, capturas)
   onEvent(s, e) {
     const seat = e.seat != null ? s.seats[e.seat] : null;
-    if (e.kind === 'ROLL' && e.value === 6 && isLocalSeat(seat)) this.add(s.mode, 'sixes');
+    if (e.kind === 'ROLL' && isLocalSeat(seat)) this.add(s.mode, 'sixes', e.values ? e.values.filter(v => v === 6).length : e.value === 6 ? 1 : 0);
     if (e.kind === 'CAPTURE') {
       if (isLocalSeat(seat)) this.add(s.mode, 'captured', e.victims.length);
       const lost = e.victims.filter(v => isLocalSeat(s.seats.find(x => x.color === v.color))).length;
@@ -2154,7 +2600,14 @@ function showStats() {
 /* ---------- Emotes (online) ---------- */
 const EMOTES = ['👏', '😂', '😮', '😡', '🤝'];
 const EMOTE_COOLDOWN = 3000;
-const BASE_CENTER = { red: [20, 20], green: [80, 20], yellow: [80, 80], blue: [20, 80] }; // [left%, top%]
+const BASE_CENTER = { red: [20, 20], green: [80, 20], yellow: [80, 80], blue: [20, 80] }; // [left%, top%] na mesa de 4
+// Centro da base de uma cor em % do tabuleiro, em qualquer mesa
+function baseCenterPct(color) {
+  const g = geo();
+  if (g.n === 4) return BASE_CENTER[color];
+  const [r, c] = g.bases[color];
+  return [c / g.size * 100, r / g.size * 100];
+}
 let lastEmoteAt = 0;
 
 function renderEmotes() {
@@ -2428,7 +2881,7 @@ function showEmote(seatIdx, emoji) {
   const s = Game.state;
   const seat = s && s.seats[seatIdx];
   if (!seat || !EMOTES.includes(emoji) || $('#screen-game').hidden) return;
-  const [x, y] = BASE_CENTER[seat.color];
+  const [x, y] = baseCenterPct(seat.color);
   const el = h('div', { class: 'emote-bubble', style: `left:${x}%;top:${y}%`, text: emoji });
   $('.board-wrap').append(el);
   setTimeout(() => el.remove(), 2300);
@@ -2440,12 +2893,13 @@ function rulesSummary(rules) {
   const yes = (b) => (b ? 'sim' : 'não');
   const cfg = Game.config;
   return [
-    ['Sair da base com', rules.exitOn.join(' ou ')],
+    ['Dados', rules.dice === 2 ? '2 (dupla joga de novo)' : '1'],
+    ['Sair da base com', rules.exitOn.join(' ou ') + (rules.dice === 2 ? ' em um dado' : '')],
     ['Número exato para o centro', yes(rules.exactFinish)],
     ['Rolagem extra ao capturar', yes(rules.captureBonus)],
     ['Rolagem extra ao chegar', yes(rules.finishBonus)],
-    ['Limite de três 6', yes(rules.threeSixesLimit)],
-    ['Penalidade dos três 6', yes(rules.threeSixesPenalty)],
+    [rules.dice === 2 ? 'Limite de três duplas' : 'Limite de três 6', yes(rules.threeSixesLimit)],
+    [rules.dice === 2 ? 'Penalidade das três duplas' : 'Penalidade dos três 6', yes(rules.threeSixesPenalty)],
     ['Bloqueio (barreira)', yes(rules.blocks)],
     ['Encerrar no 1º vencedor', yes(rules.endOnFirstWinner)],
     ['Movimento automático único', yes(rules.autoSingleMove)],
@@ -2564,7 +3018,6 @@ function showResults() {
     track(`partida/resultado/${s.mode}/${best === 1 ? 'venceu' : best <= 3 ? 'podio' : 'perdeu'}`, 'Resultado do jogador');
   }
   Stats.finish(s);
-  const medals = ['🥇', '🥈', '🥉', '4º'];
   const winners = s.seats.filter(x => x.finishedRank === 1);
   const winner = winners[0];
   if (winners.some(x => !x.isBot)) { Sound.play('win'); celebrate(true); }
@@ -2576,7 +3029,7 @@ function showResults() {
     h('div', { class: 'flex flex-col gap-1' }, s.ranking.map((seatIdx) => {
       const seat = s.seats[seatIdx];
       return h('div', { class: 'player-row' + (seat.finishedRank === 1 ? ' current' : ''), style: `--c:var(--${seat.color})` },
-        h('span', { class: 'text-2xl w-9 text-center', text: medals[(seat.finishedRank || 4) - 1] }),
+        h('span', { class: 'text-2xl w-9 text-center', text: MEDALS[(seat.finishedRank || s.seats.length) - 1] }),
         avatarEl(seat.avatar, seat.color),
         h('span', { class: 'font-semibold flex-1 truncate', text: seatLabel(seat) + (seat.isBot ? ' 🤖' : '') }));
     })),
@@ -2603,7 +3056,14 @@ const ICE_SERVERS = [
   // { urls: 'turn:SEU_SERVIDOR:3478', username: 'usuario', credential: 'senha' },
 ];
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const JOIN_ORDER = ['red', 'yellow', 'green', 'blue'];
+// Ordem em que quem chega ocupa os lugares: espalha os jogadores pela mesa
+const JOIN_ORDER = {
+  4: ['red', 'yellow', 'green', 'blue'],
+  5: ['red', 'yellow', 'purple', 'green', 'blue'],
+  6: ['red', 'blue', 'yellow', 'cyan', 'green', 'purple'],
+};
+const lobbyArms = (L) => (L && E.ARM_OPTIONS.includes(L.arms) ? L.arms : 4);
+const lobbyColors = (L) => E.geometry(lobbyArms(L)).colors;
 
 function loadScript(src) {
   return new Promise((resolve, reject) => {
@@ -2804,7 +3264,7 @@ function hostSuccessor() {
   const live = new Set([...Net.conns.values()].map(i => i.memberId));
   return Net.lobby.members
     .filter(m => !m.isBot && !m.isHost && m.connected && live.has(m.id) && Game.state.seats.some(x => x.owner === m.id && !x.out))
-    .sort((a, b) => E.COLORS.indexOf(a.color) - E.COLORS.indexOf(b.color))[0] || null;
+    .sort((a, b) => E.ALL_COLORS.indexOf(a.color) - E.ALL_COLORS.indexOf(b.color))[0] || null;
 }
 
 // Anfitrião sai sem encerrar: passa a sala ao sucessor. keepRobot = robô joga por ele; senão, seus peões saem.
@@ -2871,7 +3331,7 @@ function netFail(err) {
 
 // ---------- Anfitrião ----------
 // restore: { lobby, state } salvo (recarga) ou herdado (takeover = troca de anfitrião)
-async function hostRoom(restore, { takeover = false } = {}) {
+async function hostRoom(restore, { takeover = false, arms = 4 } = {}) {
   try { if (!window.Peer) await loadScript(PEERJS_URL); } catch (e) { netFail(e); return; }
   if (Net.role) netShutdown();
   netReset();
@@ -2928,7 +3388,8 @@ async function hostRoom(restore, { takeover = false } = {}) {
     };
     Net.myId = me.id;
     Net.lobby = {
-      code, epoch: 0, phase: 'lobby', members: [me],
+      code, epoch: 0, phase: 'lobby', members: [me], arms: E.ARM_OPTIONS.includes(arms) ? arms : 4,
+      dice: Store.get('ludo:onlineDice', 1) === 2 ? 2 : 1,
       rules: Object.assign(defaultRuleToggles(), Store.get('ludo:onlineRules', {})),
       time: Object.assign({ timer: true, seconds: 20 }, Store.get('ludo:onlineTime', {})),
     };
@@ -2995,7 +3456,7 @@ function hostHandle(conn, msg) {
       if (member && L.phase === 'lobby') { member.ready = !!p.ready; lobbyChanged(); }
       break;
     case 'PICK_COLOR':
-      if (member && L.phase === 'lobby' && E.COLORS.includes(p.color) && !L.members.some(m => m.color === p.color)) {
+      if (member && L.phase === 'lobby' && lobbyColors(L).includes(p.color) && !L.members.some(m => m.color === p.color)) {
         member.color = p.color;
         lobbyChanged();
       }
@@ -3036,7 +3497,7 @@ function hostHandle(conn, msg) {
 // Cor para quem chega: primeira livre (2 jogadores = Vermelho × Amarelo) ou o lugar de um robô.
 function pickSeatForNewcomer() {
   const L = Net.lobby;
-  const free = JOIN_ORDER.find(c => !L.members.some(m => m.color === c));
+  const free = JOIN_ORDER[lobbyArms(L)].find(c => !L.members.some(m => m.color === c));
   if (free) return free;
   const bot = L.members.find(m => m.isBot);
   if (!bot) return null;
@@ -3167,7 +3628,12 @@ async function hostIntent(conn, member, msg) {
   } else {
     const i = Number(msg.payload && msg.payload.pieceId);
     if (s.turn.awaiting !== 'move' || !s.turn.validMoves.includes(i)) return reject('invalid');
-    actMove(i, 'remote');
+    let die = null;
+    if (isTwoDice(s)) {
+      die = E.pickDie(s, i, Number.isInteger(msg.payload.die) ? msg.payload.die : null);
+      if (die == null) return reject('invalid');
+    }
+    actMove(i, 'remote', die);
   }
 }
 
@@ -3183,7 +3649,7 @@ function hostStartGame() {
   L.phase = 'game';
   lobbyChanged();
   startNewGame({
-    mode: 'online', players, rules: toEngineRules(L.rules), speed: 'normal',
+    mode: 'online', arms: lobbyArms(L), players, rules: { ...toEngineRules(L.rules), dice: L.dice === 2 ? 2 : 1 }, speed: 'normal',
     timer: { enabled: L.time.timer, seconds: L.time.seconds },
   });
 }
@@ -3227,7 +3693,7 @@ function clientConnect() {
     const lostFor = Date.now() - Net.lostAt;
     const successors = Net.lobby.members
       .filter(m => !m.isBot && !m.isHost && m.connected)
-      .sort((a, b) => E.COLORS.indexOf(a.color) - E.COLORS.indexOf(b.color));
+      .sort((a, b) => E.ALL_COLORS.indexOf(a.color) - E.ALL_COLORS.indexOf(b.color));
     const rank = successors.findIndex(m => m.id === Net.myId);
     const step = Net.hostAwayAt ? AWAY_MIGRATE_MS : MIGRATE_AFTER_MS;
     if (rank >= 0 && lostFor > step * (rank + 1)) { promoteToHost(); return; }
@@ -3443,7 +3909,7 @@ async function clientApplyAction(events, state) {
     try { await playEvents(events); } finally { Game.busy = false; Game.override = {}; }
   } else {
     // o histórico chega no STATE seguinte do anfitrião
-    if (Game.die && state.turn.dice) Game.die.set(state.turn.dice);
+    if (state.turn.dice) setDiceFaces(state);
     layoutTokens();
   }
   Game.statusOverride = null;
@@ -3574,11 +4040,13 @@ function renderLobby() {
   else if (waiting.length) startHint = `Aguardando: ${waiting.map(m => m.name).join(', ')}`;
 
   const rulesBlock = isHost
-    ? [rulesPanel(L.rules, () => { Store.set('ludo:onlineRules', L.rules); lobbyChanged(); }),
+    ? [diceSection(L.dice === 2 ? 2 : 1, v => { L.dice = v; Store.set('ludo:onlineDice', v); lobbyChanged(); }),
+      rulesPanel(L.rules, () => { Store.set('ludo:onlineRules', L.rules); lobbyChanged(); }),
       section('Tempo', ...timerControls(L.time, () => { Store.set('ludo:onlineTime', L.time); lobbyChanged(); }))]
     : [h('details', { class: 'card' },
       h('summary', { class: 'cursor-pointer font-semibold', text: 'Regras da partida' }),
       h('ul', { class: 'mt-2 text-sm text-slate-300 flex flex-col gap-1' },
+        h('li', { text: `🎲 ${L.dice === 2 ? '2 dados (dupla joga de novo)' : '1 dado'}` }),
         RULE_DEFS.map(d => h('li', { text: `${L.rules[d.key] ? '✅' : '❌'} ${d.label}` })),
         h('li', { text: `⏱️ ${L.time.timer ? L.time.seconds + 's por ação' : 'sem limite de tempo'}` })))];
 
@@ -3595,7 +4063,8 @@ function renderLobby() {
         navigator.share ? h('button', { class: 'btn btn-ghost', onclick: () => track('convite/compartilhar', 'Compartilhou a sala') || navigator.share({ title: 'Ludo Supreme', text: `Vem jogar Ludo! Sala ${L.code}`, url: link }).catch(() => {}) },
           h('i', { class: 'fa-solid fa-share-nodes' }), 'Enviar') : null)),
     Net.spectator ? h('p', { class: 'text-center text-amber-300 text-sm', text: 'Você está assistindo esta sala.' }) : null,
-    h('div', { class: 'grid sm:grid-cols-2 gap-2' }, E.COLORS.map(seatCard)),
+    h('div', { class: 'text-xs uppercase tracking-wider text-slate-400 -mb-2', text: `Mesa de ${lobbyArms(L)} lugares` }),
+    h('div', { class: 'grid sm:grid-cols-2 gap-2' }, lobbyColors(L).map(seatCard)),
     !isHost && me ? h('button', {
       class: 'btn w-full text-lg py-4 ' + (me.ready ? 'btn-ghost' : 'btn-primary'),
       onclick: () => Net.send({ type: 'READY', payload: { ready: !me.ready } }),
@@ -3625,6 +4094,17 @@ function clearAfkOnInteraction() {
   if (changed) { toast('Bem-vindo de volta!'); if (!Game.busy) proceed(); }
 }
 
+// Seções recolhíveis da tela de jogo: no PC ficam sempre abertas; no celular começam fechadas
+// e lembram a escolha de cada um.
+(function setupFolds() {
+  const wide = matchMedia('(min-width: 1024px)');
+  const folds = ['#fold-players', '#fold-history'].map(sel => $(sel));
+  const apply = () => folds.forEach(d => { d.open = wide.matches || !!Store.get('ludo:' + d.id, false); });
+  folds.forEach(d => d.addEventListener('toggle', () => { if (!wide.matches) Store.set('ludo:' + d.id, d.open); }));
+  wide.addEventListener('change', apply);
+  apply();
+})();
+
 document.addEventListener('pointerdown', clearAfkOnInteraction, true);
 document.addEventListener('keydown', e => {
   if ($('#screen-game').hidden || !Game.state) return;
@@ -3632,6 +4112,7 @@ document.addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement) return;
   clearAfkOnInteraction();
   if (e.code === 'Space') { e.preventDefault(); actRoll(); return; }
+  if (e.key === 'd' || e.key === 'D') { swapDie(); return; }
   const n = Number(e.key);
   if (n >= 1 && n <= 4) {
     const s = Game.state;
@@ -3639,7 +4120,11 @@ document.addEventListener('keydown', e => {
   }
 });
 
-$('#die-btn').addEventListener('click', () => actRoll());
+$('#die-btn').addEventListener('click', () => {
+  const s = Game.state;
+  if (s && s.turn.awaiting === 'move') swapDie();
+  else actRoll();
+});
 $('#btn-exit').addEventListener('click', confirmExit);
 $('#btn-rules').addEventListener('click', showRules);
 $('#btn-pause').addEventListener('click', togglePause);
