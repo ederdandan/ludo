@@ -381,3 +381,74 @@ test('abandono não vale no modo duplas nem duas vezes', () => {
   E.forfeit(s, 1);
   assert.equal(E.forfeit(s, 1), null);
 });
+
+// ---------- Mesa de 5 e 6 lugares ----------
+for (const arms of [5, 6]) {
+  const g = E.geometry(arms);
+  const colors = E.ALL_COLORS.slice(0, arms);
+
+  test(`mesa de ${arms}: pista de ${13 * arms} casas, saídas a cada 13 e reta ao fim da volta`, () => {
+    assert.equal(g.trackLen, 13 * arms);
+    assert.equal(g.lastMain, 13 * arms - 2);
+    assert.equal(g.goal, g.lastMain + 6);
+    colors.forEach((c, k) => {
+      assert.equal(E.absPos(c, 0, g), 13 * k);
+      assert.ok(g.safe.has(13 * k) && g.safe.has(13 * k + 8));
+      // a última casa da pista fica colada na primeira da reta final
+      const [a, b] = [E.pointOf(c, g.lastMain, 0, g), E.pointOf(c, g.lastMain + 1, 0, g)];
+      assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) <= 1.0001);
+    });
+  });
+
+  test(`mesa de ${arms}: casas vizinhas, sem sobreposição e dentro da mesa`, () => {
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    for (let t = 0; t < g.trackLen; t++) assert.ok(d(g.track[t], g.track[(t + 1) % g.trackLen]) < 1.5);
+    const all = [...g.track, ...colors.flatMap(c => g.home[c])];
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) assert.ok(d(all[i], all[j]) > 0.99);
+    for (const p of all.concat(colors.flatMap(c => g.slots[c]))) assert.ok(p.every(v => v > 0.5 && v < g.size - 0.5));
+  });
+
+  test(`mesa de ${arms}: volta completa e chegada ao centro com dado exato`, () => {
+    const s = E.createGame({ arms, players: [{ color: colors[arms - 1] }, { color: 'red', isBot: true }] });
+    assert.equal(s.arms, arms);
+    s.phase = 'playing';
+    s.turn.seat = 1; // assentos em ordem de cor: red, depois a última cor
+    const last = colors[arms - 1];
+    assert.equal(s.seats[1].color, last);
+    s.pieces[last] = [g.lastMain, g.goal, g.goal, g.goal];
+    roll(s, 6);
+    assert.deepEqual(s.turn.validMoves, [0]);
+    const ev = E.move(s, 0);
+    assert.equal(s.pieces[last][0], g.goal);
+    assert.ok(kinds(ev).includes('PLAYER_FINISHED'));
+  });
+
+  test(`mesa de ${arms}: captura atravessando o fim da pista (abs volta a 0)`, () => {
+    const s = E.createGame({ arms, players: [{ color: 'red' }, { color: 'green' }] });
+    s.phase = 'playing';
+    s.turn.seat = 1; // verde
+    const relGreen = g.trackLen - 13 - 2; // abs = trackLen - 2
+    const relRed = 1; // abs 1
+    s.pieces.green = [relGreen, -1, -1, -1];
+    s.pieces.red = [relRed, -1, -1, -1];
+    roll(s, 3);
+    const ev = E.move(s, 0);
+    assert.equal(E.absPos('green', s.pieces.green[0], g), 1);
+    assert.ok(kinds(ev).includes('CAPTURE'));
+    assert.equal(s.pieces.red[0], -1);
+  });
+}
+
+test('mesa de 6: duplas ficam desligadas e lugares se espalham no Modo Solo', () => {
+  const players = ['red', 'green', 'yellow', 'blue'].map(color => ({ color }));
+  assert.equal(E.createGame({ arms: 6, players, rules: { teams: true } }).rules.teams, false);
+  assert.deepEqual(E.seatColorsFor('red', 1, 6), ['red', 'blue']);
+  assert.deepEqual(E.seatColorsFor('red', 2, 6), ['red', 'yellow', 'purple']);
+  assert.equal(new Set(E.seatColorsFor('green', 4, 5)).size, 5);
+});
+
+test('mesa inválida volta à clássica; jogadores demais aumentam a mesa', () => {
+  assert.equal(E.createGame({ arms: 7, players: [{ color: 'red' }, { color: 'green' }] }).arms, 4);
+  const five = ['red', 'green', 'yellow', 'blue', 'purple'].map(color => ({ color }));
+  assert.equal(E.createGame({ arms: 4, players: five }).arms, 5);
+});
